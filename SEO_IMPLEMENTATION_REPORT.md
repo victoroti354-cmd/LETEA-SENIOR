@@ -122,6 +122,75 @@ Private route groups receive `noindex`, `nofollow` and `nocache` metadata, inclu
 6. Verify that all published learning resources are approved and public before sitemap exposure.
 7. Monitor Google Search Console for crawl, redirect, canonical and duplicate-content issues.
 
+## Google robots.txt Correction
+
+The Next.js metadata route at `src/app/robots.ts` was corrected to avoid prefix conflicts.
+
+The private student portal now uses exact and descendant rules:
+
+```text
+Disallow: /student$
+Disallow: /student/
+```
+
+Public routes beginning with `/student-life` are therefore no longer matched by the student portal rule.
+
+Private portal prefixes for `/teacher`, `/admin`, `/system-admin`, `/finance-admin`, and the other authenticated areas use exact-root and descendant rules. Authentication, authorization, Supabase RLS and private route middleware were not changed.
+
+Local verification:
+
+- `/robots.txt`: HTTP 200
+- `/student-life`: HTTP 200
+- `/student-life/activities`: HTTP 200
+- Sitemap contains both affected public URLs
+- The production alias was not deployed and may still serve the previous robots.txt until an explicit deployment is approved
+
+Final robots.txt content:
+
+```text
+User-Agent: *
+Allow: /
+Disallow: /login$
+Disallow: /login/
+Disallow: /auth$
+Disallow: /auth/
+Disallow: /change-password$
+Disallow: /change-password/
+Disallow: /profile$
+Disallow: /profile/
+Disallow: /notifications$
+Disallow: /notifications/
+Disallow: /invite$
+Disallow: /invite/
+Disallow: /verify-report$
+Disallow: /verify-report/
+Disallow: /system-admin$
+Disallow: /system-admin/
+Disallow: /admin$
+Disallow: /admin/
+Disallow: /academics-admin$
+Disallow: /academics-admin/
+Disallow: /admissions-admin$
+Disallow: /admissions-admin/
+Disallow: /deputy-principal$
+Disallow: /deputy-principal/
+Disallow: /finance-admin$
+Disallow: /finance-admin/
+Disallow: /hod$
+Disallow: /hod/
+Disallow: /ict-admin$
+Disallow: /ict-admin/
+Disallow: /teacher$
+Disallow: /teacher/
+Disallow: /student$
+Disallow: /student/
+Disallow: /parent$
+Disallow: /parent/
+Disallow: /api/
+
+Sitemap: https://www.leteaseniorschool.co.ke/sitemap.xml
+```
+
 ## No Automatic Deployment
 
 No Git push, Vercel deployment or Supabase migration was performed as part of this SEO implementation.
