@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Admission requirements', description: 'LETEA SENIOR SCHOOL admission requirements.' };
+export const metadata: Metadata = publicMetadata({ title: 'Admission Requirements', description: 'Review admission requirements and documents for LETEA SENIOR SCHOOL.', path: '/admissions/requirements' });
 
 export default function AdmissionRequirementsPage() {
   return (

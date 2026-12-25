@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'CBE Curriculum', description: 'Competency-based learning at LETEA SENIOR SCHOOL.' };
+export const metadata: Metadata = publicMetadata({ title: 'CBE Curriculum', description: 'Competency-based learning information for LETEA SENIOR SCHOOL.', path: '/academics/cbe-curriculum' });
 
 export default function CbeCurriculumPage() {
   return (

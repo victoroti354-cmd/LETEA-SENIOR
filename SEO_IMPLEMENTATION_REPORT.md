@@ -32,6 +32,11 @@ Canonical metadata was added to:
 - Gallery
 - Learning resources
 - Published learning-resource detail pages
+- School history and leadership pages
+- Junior, Senior and CBE curriculum pages
+- Admission requirements
+- Downloads, FAQ, privacy and terms
+- Student activities
 
 ### Crawl controls
 
@@ -39,6 +44,7 @@ Canonical metadata was added to:
 - Public pages are allowed.
 - Login, authentication, dashboards, APIs, report verification and all private portal paths are disallowed.
 - Sitemap reference points to the canonical www domain.
+- The bare `leteaseniorschool.co.ke` host redirects permanently to the `www` canonical host.
 
 Private route groups receive `noindex`, `nofollow` and `nocache` metadata, including:
 
@@ -95,6 +101,7 @@ Private route groups receive `noindex`, `nofollow` and `nocache` metadata, inclu
 - `npm run build`: passed
 - `/robots.txt`: HTTP 200 locally
 - `/sitemap.xml`: HTTP 200 locally and parsed as XML `urlset`
+- Final sitemap generation produced 23 URLs, including static public pages and dynamically published resources
 - Sitemap URLs use `https://www.leteaseniorschool.co.ke`
 - Published public learning-resource detail URLs were found in the live sitemap
 - Private portal routes remain excluded from the sitemap
@@ -102,6 +109,8 @@ Private route groups receive `noindex`, `nofollow` and `nocache` metadata, inclu
 - Login route contains private indexing protection
 - Homepage renders canonical metadata, Open Graph/Twitter metadata and School JSON-LD
 - Supabase authentication and RLS files were not modified
+- Public secondary pages received page-specific canonical, Open Graph and Twitter metadata
+- Public title metadata uses absolute titles to avoid duplicate title-template suffixes
 
 ## Outstanding Manual Steps
 

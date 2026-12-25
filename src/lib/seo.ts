@@ -17,7 +17,7 @@ export function publicMetadata({
 }): Metadata {
   const url = canonicalUrl(path);
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: { canonical: url },
     openGraph: {

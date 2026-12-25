@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Downloads', description: 'Approved LETEA SENIOR SCHOOL documents and downloads.' };
+export const metadata: Metadata = publicMetadata({ title: 'Downloads', description: 'Approved LETEA SENIOR SCHOOL documents and public downloads.', path: '/downloads' });
 
 export default function DownloadsPage() {
   return (

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Terms and conditions', description: 'LETEA SENIOR SCHOOL website terms.' };
+export const metadata: Metadata = publicMetadata({ title: 'Terms and Conditions', description: 'Website terms for LETEA SENIOR SCHOOL.', path: '/terms' });
 
 export default function TermsPage() {
   return (

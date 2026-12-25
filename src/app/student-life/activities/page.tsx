@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'School activities', description: 'LETEA SENIOR SCHOOL student activities.' };
+export const metadata: Metadata = publicMetadata({ title: 'School Activities', description: 'Student activities and co-curricular opportunities at LETEA SENIOR SCHOOL.', path: '/student-life/activities' });
 
 export default function StudentActivitiesPage() {
   return (

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Privacy policy', description: 'Privacy and personal data information for LETEA SENIOR SCHOOL.' };
+export const metadata: Metadata = publicMetadata({ title: 'Privacy Policy', description: 'Privacy and personal data information for LETEA SENIOR SCHOOL.', path: '/privacy-policy' });
 
 export default function PrivacyPolicyPage() {
   return (

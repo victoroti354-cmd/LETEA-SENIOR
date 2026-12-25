@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'School leadership', description: 'LETEA SENIOR SCHOOL leadership information.' };
+export const metadata: Metadata = publicMetadata({ title: 'School Leadership', description: 'Leadership information for LETEA SENIOR SCHOOL, awaiting verified profiles.', path: '/about/leadership' });
 
 export default function LeadershipPage() {
   return (

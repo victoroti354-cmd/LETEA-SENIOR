@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Frequently asked questions', description: 'LETEA SENIOR SCHOOL frequently asked questions.' };
+export const metadata: Metadata = publicMetadata({ title: 'Frequently Asked Questions', description: 'Frequently asked questions about LETEA SENIOR SCHOOL.', path: '/faq' });
 
 export default function FaqPage() {
   return (

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import { publicMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Senior School', description: 'Senior School pathways for Grades 10, 11 and 12.' };
+export const metadata: Metadata = publicMetadata({ title: 'Senior School', description: 'Senior School pathways for Grades 10, 11 and 12 at LETEA SENIOR SCHOOL.', path: '/academics/senior-school' });
 
 export default function SeniorSchoolPage() {
   return (

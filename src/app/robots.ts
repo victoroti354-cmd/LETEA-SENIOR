@@ -7,6 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: [
         '/login',
+        '/auth',
         '/change-password',
         '/profile',
         '/notifications',

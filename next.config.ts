@@ -3,6 +3,16 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'leteaseniorschool.co.ke' }],
+        destination: 'https://www.leteaseniorschool.co.ke/:path*',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
