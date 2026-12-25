@@ -1,0 +1,10 @@
+import type { ReactNode } from 'react';
+import PortalLayout from '@/components/layouts/PortalLayout';
+import { requireSchoolRole } from '@/lib/supabase/auth';
+import { modulesForRole } from '@/lib/module-registry';
+
+export default async function ICTLayout({ children }: { children: ReactNode }) {
+  const { profile, supabase } = await requireSchoolRole(['ict_admin']);
+  const notifications = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('profile_id', profile.id).is('read_at', null);
+  return <PortalLayout title="ICT Administration" fullName={profile.full_name || 'ICT Administrator'} unreadCount={notifications.error ? null : notifications.count ?? 0} modules={modulesForRole(profile.role)}>{children}</PortalLayout>;
+}
