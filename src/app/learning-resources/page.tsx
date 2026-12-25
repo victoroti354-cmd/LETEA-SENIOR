@@ -3,13 +3,15 @@ import Link from 'next/link';
 import PageShell from '@/components/PageShell';
 import PublicLearningResourcesBrowser from '@/components/PublicLearningResourcesBrowser';
 import { createPublicSupabaseServerClient } from '@/lib/supabase/public';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicMetadata({
   title: 'Free Learning Resources',
-  description: 'Browse and download free published LETEA Senior School learning resources.',
-};
+  description: 'Browse approved and published LETEA SENIOR SCHOOL learning resources.',
+  path: '/learning-resources',
+});
 
 export default async function LearningResourcesPage() {
   const supabase = createPublicSupabaseServerClient();

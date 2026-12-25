@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, BookHeart, Dumbbell, HandHeart, Music2, ShieldCheck, UsersRound } from 'lucide-react';
 import PageShell from '@/components/PageShell';
 import WebsiteContentFeed from '@/components/WebsiteContentFeed';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
@@ -13,10 +14,11 @@ const opportunities = [
   { icon: HandHeart, title: 'Leadership & service', text: 'Encouraging learners to take responsibility and make a positive contribution.' },
 ];
 
-export const metadata: Metadata = {
-  title: 'Student life',
-  description: 'Explore student wellbeing and illustrative co-curricular opportunities at LETEA SENIOR SCHOOL.',
-};
+export const metadata: Metadata = publicMetadata({
+  title: 'Student Life',
+  description: 'Explore student wellbeing and co-curricular opportunities at LETEA SENIOR SCHOOL.',
+  path: '/student-life',
+});
 
 export default function StudentLife() {
   return (

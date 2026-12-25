@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, Compass, Heart, Lightbulb, ShieldCheck, UsersRound } from 'lucide-react';
 import PageShell from '@/components/PageShell';
 import WebsiteContentFeed from '@/components/WebsiteContentFeed';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
@@ -13,10 +14,11 @@ const values = [
   { icon: Compass, name: 'Purpose', text: 'We help young people recognise their strengths and use them meaningfully.' },
 ];
 
-export const metadata: Metadata = {
-  title: 'About the school',
-  description: 'Learn about LETEA SENIOR SCHOOL’s draft values and school profile information awaiting verification.',
-};
+export const metadata: Metadata = publicMetadata({
+  title: 'About LETEA SENIOR SCHOOL',
+  description: 'Learn about LETEA SENIOR SCHOOL, its learning community, values and draft school profile information awaiting verification.',
+  path: '/about',
+});
 
 export default function About() {
   return (

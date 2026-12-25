@@ -3,13 +3,31 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import PageShell from '@/components/PageShell';
 import { createPublicSupabaseServerClient } from '@/lib/supabase/public';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
-  title: 'Learning Resource',
-  description: 'View and download a free published LETEA Senior School learning resource.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = createPublicSupabaseServerClient();
+  const { data: resource } = await supabase
+    .from('public_learning_resources')
+    .select('title,description')
+    .eq('id', id)
+    .eq('status', 'published')
+    .lte('published_at', new Date().toISOString())
+    .maybeSingle();
+
+  if (!resource) {
+    return { title: 'Learning Resource', robots: { index: false, follow: false } };
+  }
+
+  return publicMetadata({
+    title: resource.title,
+    description: resource.description || 'Approved learning resource from LETEA SENIOR SCHOOL.',
+    path: `/learning-resources/${id}`,
+  });
+}
 
 export default async function PublicLearningResourceDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

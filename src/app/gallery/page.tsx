@@ -2,13 +2,15 @@ import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
 import PublicGallery from '@/components/PublicGallery';
 import { getPublishedWebsiteContent } from '@/lib/website-content';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
-export const metadata: Metadata = {
-  title: 'Gallery',
-  description: 'Browse illustrative school-life imagery; these stock photos are not photographs of LETEA SENIOR SCHOOL.',
-};
+export const metadata: Metadata = publicMetadata({
+  title: 'School Gallery',
+  description: 'Browse published gallery content from LETEA SENIOR SCHOOL.',
+  path: '/gallery',
+});
 
 export default async function Gallery() {
   const content = await getPublishedWebsiteContent('gallery');

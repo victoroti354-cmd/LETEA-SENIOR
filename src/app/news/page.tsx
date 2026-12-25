@@ -2,13 +2,15 @@ import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
 import PublicNewsFeed from '@/components/PublicNewsFeed';
 import WebsiteContentFeed from '@/components/WebsiteContentFeed';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
-  title: 'News & events',
-  description: 'Browse published school announcements and upcoming events from the local portal preview.',
-};
+export const metadata: Metadata = publicMetadata({
+  title: 'News and Events',
+  description: 'Browse published LETEA SENIOR SCHOOL announcements and school updates.',
+  path: '/news',
+});
 
 export default function News() {
   return (

@@ -5,6 +5,7 @@ import PageShell from '@/components/PageShell';
 import PublicNewsFeed from '@/components/PublicNewsFeed';
 import SchoolLogo from '@/components/SchoolLogo';
 import WebsiteContentFeed from '@/components/WebsiteContentFeed';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
@@ -14,10 +15,11 @@ const highlights = [
   { icon: GraduationCap, title: 'Ready for what’s next', text: 'Helping every learner build confidence, discover strengths and prepare for the future.' },
 ];
 
-export const metadata: Metadata = {
-  title: 'Home',
-  description: 'Learn about LETEA SENIOR SCHOOL, our learning approach, student life and admissions preview.',
-};
+export const metadata: Metadata = publicMetadata({
+  title: 'LETEA SENIOR SCHOOL',
+  description: 'Learn about LETEA SENIOR SCHOOL, our learning approach, student life, facilities and admissions information.',
+  path: '/',
+});
 
 export default function Home() {
   return (

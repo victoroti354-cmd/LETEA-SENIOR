@@ -1,4 +1,9 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false, nocache: true },
+};
 import PortalLayout from '@/components/layouts/PortalLayout';
 import { requireSchoolRole } from '@/lib/supabase/auth';
 import { modulesForRole } from '@/lib/module-registry';

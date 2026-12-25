@@ -1,4 +1,9 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false, nocache: true },
+};
 import PortalLayout from '@/components/layouts/PortalLayout';
 import PortalConfigurationNotice from '@/components/PortalConfigurationNotice';
 import { supabaseConfigured } from '@/lib/supabase/config';

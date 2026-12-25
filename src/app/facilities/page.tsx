@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Accessibility, BookOpen, FlaskConical, HeartPulse, Monitor, School, Trophy } from 'lucide-react';
 import PageShell from '@/components/PageShell';
 import WebsiteContentFeed from '@/components/WebsiteContentFeed';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
@@ -16,10 +17,11 @@ const facilities = [
   { icon: Accessibility, title: 'Access & inclusion', text: 'Families can ask about accessibility arrangements and individual support needs.' },
 ];
 
-export const metadata: Metadata = {
-  title: 'School facilities',
-  description: 'Learn about school facility information to confirm and plan a visit through verified channels.',
-};
+export const metadata: Metadata = publicMetadata({
+  title: 'School Facilities',
+  description: 'Learn about the learning, wellbeing and recreational facilities at LETEA SENIOR SCHOOL.',
+  path: '/facilities',
+});
 
 export default function Facilities() {
   return (

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, Brain, CheckCircle2, GraduationCap, UsersRound } from 'lucide-react';
 import PageShell from '@/components/PageShell';
 import WebsiteContentFeed from '@/components/WebsiteContentFeed';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
@@ -12,10 +13,11 @@ const approach = [
   { icon: UsersRound, title: 'Learn together', text: 'Respectful collaboration helps students share perspectives and support one another.' },
 ];
 
-export const metadata: Metadata = {
-  title: 'Academics',
-  description: 'Explore the LETEA SENIOR SCHOOL learning approach and find questions to ask about curriculum and subject options.',
-};
+export const metadata: Metadata = publicMetadata({
+  title: 'Academics at LETEA SENIOR SCHOOL',
+  description: 'Explore LETEA SENIOR SCHOOL’s learning approach and questions about curriculum and subject options.',
+  path: '/academics',
+});
 
 export default function Academics() {
   return (

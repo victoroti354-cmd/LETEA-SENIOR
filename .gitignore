@@ -7,3 +7,5 @@ out
 dist
 *.tsbuildinfo
 supabase/.temp/
+.vercel
+.env*

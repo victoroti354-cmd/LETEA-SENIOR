@@ -9,6 +9,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 export const metadata: Metadata = {
   title: 'Verify an assessment report',
   description: 'Check the authenticity signature on a LETEA Senior School assessment report.',
+  robots: { index: false, follow: false, nocache: true },
 };
 
 export const runtime = 'nodejs';

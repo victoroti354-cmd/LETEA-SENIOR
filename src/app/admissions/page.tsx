@@ -3,13 +3,15 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import PageShell from '@/components/PageShell';
 import WebsiteContentFeed from '@/components/WebsiteContentFeed';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
-export const metadata: Metadata = {
-  title: 'Admissions',
-  description: 'Information for students reporting to LETTEA SENIOR SCHOOL after government placement.',
-};
+export const metadata: Metadata = publicMetadata({
+  title: 'Admissions at LETEA SENIOR SCHOOL',
+  description: 'Learn how placement reporting and in-person registration work at LETEA SENIOR SCHOOL.',
+  path: '/admissions',
+});
 
 export default function Admissions() {
   return <PageShell>

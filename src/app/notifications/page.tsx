@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+
+export const metadata: Metadata = { robots: { index: false, follow: false, nocache: true } };
 import { requireSchoolRole } from '@/lib/supabase/auth';
 import { portalForRole, type SchoolRole } from '@/lib/school-domain';
 

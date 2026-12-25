@@ -5,13 +5,15 @@ import { ContactEnquiryForm } from '@/components/EnquiryForms';
 import { schoolIdentity } from '@/lib/school-config';
 import { getPublicWebsiteSettings } from '@/lib/website-content';
 import WebsiteContentFeed from '@/components/WebsiteContentFeed';
+import { publicMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
-export const metadata: Metadata = {
-  title: 'Contact',
+export const metadata: Metadata = publicMetadata({
+  title: 'Contact LETEA SENIOR SCHOOL',
   description: 'Contact LETEA SENIOR SCHOOL in Kakuma or submit a secure enquiry.',
-};
+  path: '/contact',
+});
 
 export default async function Contact() {
   const settings = await getPublicWebsiteSettings();
