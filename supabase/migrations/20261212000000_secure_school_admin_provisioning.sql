@@ -7,7 +7,7 @@ as $$
 declare
   target_user_id uuid;
 begin
-  if target_email is null server btrim(target_email) = '' then
+  if target_email is null or btrim(target_email) = '' then
     raise exception 'A confirmed Auth account email is required.';
   end if;
 

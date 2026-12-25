@@ -1,6 +1,8 @@
 # LETEA SENIOR SCHOOL
 
-A Next.js App Router starter for the LETEA SENIOR SCHOOL public website and future school-management portals.
+A Next.js App Router application for the LETEA SENIOR SCHOOL public website and live school-management portals.
+
+This repository uses the existing Supabase project, migration chain, authentication, and school records. It must not be configured against a replacement database or used with real records before migrations, RLS, storage policies, role flows, and the required test accounts have been verified.
 
 ## Stack
 
@@ -19,7 +21,7 @@ A Next.js App Router starter for the LETEA SENIOR SCHOOL public website and futu
 5. Run `npm run lint`, `npm run typecheck` and `npm run build` to validate the project.
 6. For this configured project, open the Supabase SQL Editor and run `supabase/migrations/20261210000000_school_management.sql` once before using real Supabase authentication.
 
-No Supabase project or environment variables are needed to view the public-site preview or local portal previews.
+The public website can be previewed without Supabase credentials. Protected live portals require the existing Supabase environment and verified role accounts; browser localStorage demo services must not be used as authoritative school records.
 
 To use live authentication and provisioning, create a Supabase project, apply the migrations in order, and copy `.env.example` to `.env.local`. Set the project's public URL and publishable/anon key plus `SUPABASE_SERVICE_ROLE_KEY` and a long random `SYSTEM_ADMIN_SETUP_SECRET`. The service-role key and setup secret are server-only. Never put either in a `NEXT_PUBLIC_*` variable, source control, or browser code.
 
