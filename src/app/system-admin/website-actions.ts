@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isWebsiteSection } from '@/lib/website-content';
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { completeAdministratorRoles } from '@/lib/school-domain';
 import { validateUploadedFile } from '@/lib/security/file-validation';
 
 function textValue(formData: FormData, key: string, maximum: number) {
@@ -54,7 +55,7 @@ async function uploadWebsiteImage(
 }
 
 export async function saveWebsiteContent(formData: FormData) {
-  const { profile, supabase } = await requireSchoolRole(['system_super_admin']);
+  const { profile, supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const section = textValue(formData, 'section', 30);
   if (!isWebsiteSection(section)) throw new Error('Choose a valid public website section.');
   const id = textValue(formData, 'id', 36);
@@ -128,7 +129,7 @@ export async function saveWebsiteContent(formData: FormData) {
 }
 
 export async function deleteWebsiteContent(formData: FormData) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const id = textValue(formData, 'id', 36);
   const section = textValue(formData, 'section', 30);
   if (!isWebsiteSection(section)) throw new Error('Choose a valid public website section.');
@@ -139,7 +140,7 @@ export async function deleteWebsiteContent(formData: FormData) {
 }
 
 export async function updateWebsiteSettings(formData: FormData) {
-  const { profile, supabase } = await requireSchoolRole(['system_super_admin']);
+  const { profile, supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const settingsResult = await supabase.from('website_settings')
     .select('logo_path,favicon_path')
     .eq('id', 1)
@@ -187,7 +188,7 @@ export async function updateWebsiteSettings(formData: FormData) {
 }
 
 export async function reviewPublicLearningResource(formData: FormData) {
-  const { profile, supabase } = await requireSchoolRole(['system_super_admin']);
+  const { profile, supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const id = textValue(formData, 'resource_id', 36);
   const operation = textValue(formData, 'operation', 20);
   const currentResult = await supabase.from('public_learning_resources')

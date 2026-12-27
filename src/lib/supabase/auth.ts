@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { isSchoolRole, portalForRole, type SchoolRole } from '@/lib/school-domain';
+import { completeAdministratorRoles, isSchoolRole, portalForRole, type SchoolRole } from '@/lib/school-domain';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export type AuthenticatedProfile = {
@@ -13,7 +13,7 @@ export type AuthenticatedProfile = {
   password_change_required: boolean;
 };
 
-export async function requireSchoolRole(allowedRoles: SchoolRole[], loginPath = '/login'): Promise<{
+export async function requireSchoolRole(allowedRoles: SchoolRole[], loginPath = '/login', accountOwnerOnly = false): Promise<{
   user: User;
   profile: AuthenticatedProfile;
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -22,7 +22,12 @@ export async function requireSchoolRole(allowedRoles: SchoolRole[], loginPath = 
   const { profile } = context;
   if (!profile.is_active || profile.account_status !== 'active') redirect(`${loginPath}?error=inactive`);
   if (profile.password_change_required) redirect('/change-password');
-  if (!allowedRoles.includes(profile.role)) redirect(portalForRole[profile.role]);
+  const effectiveAllowedRoles = accountOwnerOnly
+    ? allowedRoles
+    : allowedRoles.includes('system_super_admin')
+      ? [...allowedRoles.filter((role) => role !== 'system_super_admin'), ...completeAdministratorRoles]
+      : allowedRoles;
+  if (!effectiveAllowedRoles.includes(profile.role)) redirect(portalForRole[profile.role]);
   return context;
 }
 

@@ -1,9 +1,10 @@
 import { notFound, redirect } from 'next/navigation';
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { completeAdministratorRoles } from '@/lib/school-domain';
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireSchoolRole(['teacher', 'student', 'parent', 'academics_admin', 'system_super_admin']);
+  const { supabase } = await requireSchoolRole(['teacher', 'student', 'parent', 'academics_admin', ...completeAdministratorRoles]);
   const { data: material, error } = await supabase.from('learning_materials')
     .select('storage_path').eq('id', id).single();
   if (error || !material) notFound();

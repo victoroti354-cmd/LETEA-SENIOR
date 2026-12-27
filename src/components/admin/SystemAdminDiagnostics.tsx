@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { completeAdministratorRoles } from '@/lib/school-domain';
 import { portalForRole, type SchoolRole } from '@/lib/school-domain';
 
 const roles: Array<{ role: SchoolRole; label: string; scope: string }> = [
@@ -33,7 +34,7 @@ const sectionContent: Record<string, { title: string; description: string }> = {
 };
 
 export default async function SystemAdminDiagnostics({ section }: { section: string }) {
-  const { profile } = await requireSchoolRole(['system_super_admin']);
+  const { profile } = await requireSchoolRole([...completeAdministratorRoles]);
   const admin = createSupabaseAdminClient();
   const page = sectionContent[section] ?? {
     title: section.replaceAll('-', ' '),

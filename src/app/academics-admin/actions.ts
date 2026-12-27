@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireSchoolRole } from '@/lib/supabase/auth';
 import { validateUploadedFile, type UploadKind } from '@/lib/security/file-validation';
+import { completeAdministratorRoles, isCompleteAdministratorRole } from '@/lib/school-domain';
 
 const gradeLevels = new Set(['Grade 10', 'Grade 11', 'Grade 12']);
 const learningResourceCategories = new Map([
@@ -98,7 +99,7 @@ export async function createGradeAcademicExam(
   if (!firstMarksheet) return { error: 'The examination was created without any subject marksheets. Contact an administrator before retrying.' };
   revalidatePath('/academics-admin/assessments');
   revalidatePath('/system-admin/assessments');
-  const portalBase = profile.role === 'system_super_admin' ? '/system-admin' : '/academics-admin';
+  const portalBase = isCompleteAdministratorRole(profile.role) ? '/system-admin' : '/academics-admin';
   return {
     success: `The ${gradeLevel} examination and its class/subject marksheets were created.`,
     destination: `${portalBase}/marks?grade=${encodeURIComponent(gradeLevel)}&assessment_id=${firstMarksheet.id}`,
@@ -210,7 +211,7 @@ export async function setAssessmentMaximumScore(formData: FormData) {
 }
 
 export async function createAssessmentGradingScale(formData: FormData) {
-  const { user, supabase } = await requireSchoolRole(['system_super_admin']);
+  const { user, supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const academicYearId = requiredText(formData, 'academic_year_id', 'Academic year');
   const gradeLevel = requiredText(formData, 'grade_level', 'Grade');
   const name = requiredText(formData, 'name', 'Grading scale name');
@@ -273,7 +274,7 @@ export async function assignAssessmentGradingScale(formData: FormData) {
 }
 
 export async function addAssessmentGradingScaleLevel(formData: FormData) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const gradingScaleId = requiredText(formData, 'grading_scale_id', 'Grading scale');
   const label = requiredText(formData, 'label', 'Achievement level');
   const minPercent = Number(formData.get('min_percent'));
@@ -311,7 +312,7 @@ export async function addAssessmentGradingScaleLevel(formData: FormData) {
 }
 
 export async function updateAssessmentGradingScaleLevel(formData: FormData) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const gradingScaleId = requiredText(formData, 'grading_scale_id', 'Grading scale');
   const levelId = requiredText(formData, 'level_id', 'Achievement level');
   const label = requiredText(formData, 'label', 'Achievement level');
@@ -356,7 +357,7 @@ export async function updateAssessmentGradingScaleLevel(formData: FormData) {
 }
 
 export async function deleteDraftAssessmentGradingScale(formData: FormData) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const gradingScaleId = requiredText(formData, 'grading_scale_id', 'Grading scale');
   const { error } = await supabase.rpc('delete_draft_assessment_grading_scale', {
     target_scale_id: gradingScaleId,
@@ -369,7 +370,7 @@ export async function deleteDraftAssessmentGradingScale(formData: FormData) {
 }
 
 export async function activateAssessmentGradingScale(formData: FormData) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const gradingScaleId = requiredText(formData, 'grading_scale_id', 'Grading scale');
   const { error } = await supabase.rpc('activate_assessment_grading_scale', { target_scale_id: gradingScaleId });
   if (error) throw new Error(`Could not activate grading scale: ${error.message}`);
@@ -1149,7 +1150,7 @@ export async function uploadGradeLearningMaterial(formData: FormData) {
   const { error: uploadError } = await supabase.storage.from('academic-learning-centre')
     .upload(storagePath, file, { contentType: file.type, cacheControl: '60', upsert: false });
   if (uploadError) throw new Error(`Could not upload the learning resource: ${uploadError.message}`);
-  const publishNow = (profile.role === 'academics_admin' || profile.role === 'system_super_admin') && formData.get('publish_now') === 'on';
+  const publishNow = (profile.role === 'academics_admin' || isCompleteAdministratorRole(profile.role)) && formData.get('publish_now') === 'on';
   const publicationDate = optionalDate(formData, 'publication_date', 'Publication date');
   const { error: insertError } = await supabase.from('learning_materials').insert({
     class_id: null,

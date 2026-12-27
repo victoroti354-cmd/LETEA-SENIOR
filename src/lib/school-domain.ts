@@ -7,6 +7,7 @@ export type SchoolRole =
   | 'finance_admin'
   | 'admissions_admin'
   | 'deputy_principal'
+  | 'director_of_studies'
   | 'ict_admin'
   | 'teacher'
   | 'student'
@@ -21,6 +22,19 @@ export type PortalPath =
   | '/student'
   | '/login';
 
+export const completeAdministratorRoles: readonly SchoolRole[] = [
+  'system_super_admin',
+  'principal_admin',
+  'deputy_principal',
+  'director_of_studies',
+];
+
+export const accountOwnerRoles: readonly SchoolRole[] = ['system_super_admin'];
+
+export function isCompleteAdministratorRole(role: SchoolRole): boolean {
+  return completeAdministratorRoles.includes(role);
+}
+
 export const adminPortalRoles: readonly SchoolRole[] = [
   'admin',
   'system_super_admin',
@@ -30,6 +44,7 @@ export const adminPortalRoles: readonly SchoolRole[] = [
   'finance_admin',
   'admissions_admin',
   'deputy_principal',
+  'director_of_studies',
   'ict_admin',
 ];
 
@@ -46,6 +61,7 @@ export const portalForRole: Record<SchoolRole, PortalPath> = {
   finance_admin: '/system-admin',
   admissions_admin: '/system-admin',
   deputy_principal: '/system-admin',
+  director_of_studies: '/system-admin',
   ict_admin: '/system-admin',
   teacher: '/teacher',
   student: '/student',
@@ -62,6 +78,7 @@ export function isSchoolRole(role: unknown): role is SchoolRole {
     'finance_admin',
     'admissions_admin',
     'deputy_principal',
+    'director_of_studies',
     'ict_admin',
     'teacher',
     'student',

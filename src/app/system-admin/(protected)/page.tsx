@@ -3,7 +3,7 @@ import Link from 'next/link';
 import AdmissionsOverview from '@/components/admissions/AdmissionsOverview';
 import SystemAcademicOverview from '@/components/admin/SystemAcademicOverview';
 import SystemAdminOverview from '@/components/admin/SystemAdminOverview';
-import { adminPortalRoles } from '@/lib/school-domain';
+import { adminPortalRoles, completeAdministratorRoles } from '@/lib/school-domain';
 import { requireSchoolRole } from '@/lib/supabase/auth';
 
 export const metadata: Metadata = {
@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 
 export default async function SystemAdminPage() {
   const { profile } = await requireSchoolRole([...adminPortalRoles], '/access/super-admin/login');
-  if (profile.role === 'system_super_admin') return <SystemAdminOverview />;
+  if (completeAdministratorRoles.includes(profile.role)) return <SystemAdminOverview />;
   if (profile.role === 'academics_admin') return <SystemAcademicOverview gradeLevel="Grade 10" role="academics_admin" />;
-  if (profile.role === 'admissions_admin' || profile.role === 'principal_admin' || profile.role === 'admin') {
+  if (profile.role === 'admissions_admin' || profile.role === 'admin') {
     return <AdmissionsOverview role={profile.role} />;
   }
 

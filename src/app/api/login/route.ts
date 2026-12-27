@@ -118,6 +118,13 @@ export async function POST(request: Request) {
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email: signInEmail, password });
     if (authError || !authData.user) {
       logLoginFailure(operation, 'credentials_rejected', authError);
+      await admin.from('audit_logs').insert({
+        actor_profile_id: null,
+        action: 'administrator_login_failed',
+        entity: 'auth',
+        entity_id: null,
+        details: { requested_role: requestedRole, reason: 'credentials_rejected' },
+      });
       return Response.json({ error: genericLoginError }, { status: 401 });
     }
 
@@ -133,6 +140,14 @@ export async function POST(request: Request) {
       if (signOutError) logLoginFailure('clear_unmatched_session', 'sign_out_failed', signOutError);
       return Response.json({ error: genericLoginError }, { status: 401 });
     }
+
+    await admin.from('audit_logs').insert({
+      actor_profile_id: authData.user.id,
+      action: 'school_login_succeeded',
+      entity: 'profiles',
+      entity_id: authData.user.id,
+      details: { role: profile.role },
+    });
 
     return Response.json({
       destination: profile.password_change_required ? '/change-password' : portalForRole[profile.role],

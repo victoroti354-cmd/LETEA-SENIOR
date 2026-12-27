@@ -3,6 +3,7 @@ import Link from 'next/link';
 import ConfirmActionButton from '@/components/ConfirmActionButton';
 import { deleteWebsiteContent, reviewPublicLearningResource, saveWebsiteContent, updateWebsiteSettings } from '@/app/system-admin/website-actions';
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { completeAdministratorRoles } from '@/lib/school-domain';
 import type { WebsiteSection } from '@/lib/website-content';
 
 const sectionInfo: Record<WebsiteSection, { label: string; path: string; intro: string }> = {
@@ -27,7 +28,7 @@ type Props = {
 };
 
 export default async function WebsiteManagementWorkspace({ section, notice }: Props) {
-  const { profile, supabase } = await requireSchoolRole(['system_super_admin']);
+  const { profile, supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   if (section === 'overview') {
     const [contentResult, resourcesResult] = await Promise.all([
       supabase.from('website_content_entries').select('id,status', { count: 'exact' }).limit(1000),
@@ -74,7 +75,7 @@ export default async function WebsiteManagementWorkspace({ section, notice }: Pr
 }
 
 async function ContentManager({ section, notice }: { section: WebsiteSection; notice?: string }) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const [entriesResult, mediaResult] = await Promise.all([
     supabase.from('website_content_entries')
       .select('id,section,content_kind,title,slug,summary,body,category,media_path,media_alt,media_url,scheduled_at,published_at,sort_order,status,created_at')
@@ -170,7 +171,7 @@ function ContentFields({
 }
 
 async function SettingsManager({ profileId, notice }: { profileId: string; notice?: string }) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const { data: settings, error } = await supabase.from('website_settings').select('*').eq('id', 1).single();
   if (error) throw new Error(`Could not load website settings: ${error.message}`);
   const [logo, favicon] = await Promise.all([
@@ -219,7 +220,7 @@ function SettingInput({ label, name, defaultValue, type = 'text', required = fal
 }
 
 async function MediaLibrary({ notice }: { notice?: string }) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const { data, error } = await supabase.from('website_content_entries')
     .select('id,title,section,media_path,media_alt,status,updated_at')
     .not('media_path', 'is', null)
@@ -241,7 +242,7 @@ async function MediaLibrary({ notice }: { notice?: string }) {
 }
 
 async function PublicResourcesManager({ notice }: { notice?: string }) {
-  const { supabase } = await requireSchoolRole(['system_super_admin']);
+  const { supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const { data, error } = await supabase.from('public_learning_resources')
     .select('id,title,description,resource_type,grade_level,subject_name,class_id,subject_id,topic,keywords,storage_path,file_name,mime_type,file_size_bytes,status,rejection_reason,submitted_by,submitted_at,reviewed_by,reviewed_at,published_by,published_at,created_at')
     .order('created_at', { ascending: false }).limit(500);

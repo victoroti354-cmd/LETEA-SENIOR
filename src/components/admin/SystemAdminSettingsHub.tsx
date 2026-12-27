@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Activity, BellRing, BookOpenCheck, Building2, CalendarDays, GraduationCap, LockKeyhole, Settings2, Users } from 'lucide-react';
-import type { SchoolRole } from '@/lib/school-domain';
+import { completeAdministratorRoles, type SchoolRole } from '@/lib/school-domain';
 
 const settingLinks: {
   title: string;
@@ -10,18 +10,20 @@ const settingLinks: {
   roles: readonly SchoolRole[];
 }[] = [
   { title: 'Change password', detail: 'Update your sign-in password for this account.', href: '/change-password', icon: LockKeyhole, roles: ['admin', 'system_super_admin', 'principal_admin', 'academics_admin', 'hod', 'finance_admin', 'admissions_admin', 'deputy_principal', 'ict_admin', 'teacher', 'student', 'parent'] },
-  { title: 'School notices', detail: 'Create drafts and publish updates to the public website.', href: '/system-admin/announcements', icon: BellRing, roles: ['system_super_admin', 'principal_admin'] },
+  { title: 'School notices', detail: 'Create drafts and publish updates to the public website.', href: '/system-admin/announcements', icon: BellRing, roles: completeAdministratorRoles },
   { title: 'Student oversight', detail: 'Review student records and school-wide student information.', href: '/admin/students', icon: GraduationCap, roles: ['principal_admin', 'admin'] },
   { title: 'Staff and HR', detail: 'Manage staff records and school staffing information.', href: '/admin/staff', icon: Users, roles: ['principal_admin', 'admin'] },
   { title: 'School structure', detail: 'Review classes, streams, and school structure.', href: '/admin/classes', icon: Building2, roles: ['principal_admin', 'admin'] },
   { title: 'Admissions', detail: 'Review school admissions and application settings.', href: '/admin/admissions', icon: BellRing, roles: ['principal_admin', 'admin'] },
-  { title: 'User accounts', detail: 'Create accounts and manage access and the principal’s delegated Super Admin access.', href: '/system-admin/users', icon: Users, roles: ['system_super_admin'] },
-  { title: 'Academic years and terms', detail: 'Configure the active school year and term schedule.', href: '/system-admin/academic-years', icon: CalendarDays, roles: ['system_super_admin', 'academics_admin'] },
-  { title: 'Grades and streams', detail: 'Manage grade structure, classes, and stream allocation.', href: '/system-admin/grades', icon: GraduationCap, roles: ['system_super_admin', 'academics_admin'] },
-  { title: 'Subjects and availability', detail: 'Maintain the subject catalogue and grade offerings.', href: '/system-admin/subjects', icon: BookOpenCheck, roles: ['system_super_admin', 'academics_admin'] },
-  { title: 'School configuration', detail: 'Review school-wide configuration records.', href: '/system-admin/configuration', icon: Building2, roles: ['system_super_admin'] },
-  { title: 'Security and audit', detail: 'Review privileged account activity and audit records.', href: '/system-admin/security', icon: LockKeyhole, roles: ['system_super_admin'] },
-  { title: 'System health', detail: 'Check the platform’s operational diagnostics.', href: '/system-admin/health', icon: Activity, roles: ['system_super_admin'] },
+  { title: 'School Administrators', detail: 'Manage Principal, Deputy Principal and Director of Studies accounts and access.', href: '/system-admin/school-administrators', icon: Users, roles: ['system_super_admin'] },
+  { title: 'Account Settings', detail: 'Change the primary Super Admin email through verified Supabase Auth.', href: '/system-admin/account-email', icon: LockKeyhole, roles: ['system_super_admin'] },
+  { title: 'User accounts', detail: 'Create accounts and manage teacher access.', href: '/system-admin/users', icon: Users, roles: ['system_super_admin'] },
+  { title: 'Academic years and terms', detail: 'Configure the active school year and term schedule.', href: '/system-admin/academic-years', icon: CalendarDays, roles: [...completeAdministratorRoles, 'academics_admin'] },
+  { title: 'Grades and streams', detail: 'Manage grade structure, classes, and stream allocation.', href: '/system-admin/grades', icon: GraduationCap, roles: [...completeAdministratorRoles, 'academics_admin'] },
+  { title: 'Subjects and availability', detail: 'Maintain the subject catalogue and grade offerings.', href: '/system-admin/subjects', icon: BookOpenCheck, roles: [...completeAdministratorRoles, 'academics_admin'] },
+  { title: 'School configuration', detail: 'Review school-wide configuration records.', href: '/system-admin/configuration', icon: Building2, roles: completeAdministratorRoles },
+  { title: 'Security and audit', detail: 'Review privileged account activity and audit records.', href: '/system-admin/security', icon: LockKeyhole, roles: completeAdministratorRoles },
+  { title: 'System health', detail: 'Check the platform’s operational diagnostics.', href: '/system-admin/health', icon: Activity, roles: completeAdministratorRoles },
 ];
 
 export default function SystemAdminSettingsHub({ role }: { role: SchoolRole }) {

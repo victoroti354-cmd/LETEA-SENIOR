@@ -11,13 +11,13 @@ import {
 import SignOutButton from '@/components/SignOutButton';
 import SchoolLogo from '@/components/SchoolLogo';
 import NotificationBell from '@/components/layouts/NotificationBell';
-import { adminPortalRoles, type SchoolRole } from '@/lib/school-domain';
+import { adminPortalRoles, completeAdministratorRoles, type SchoolRole } from '@/lib/school-domain';
 
 export type SystemAdminNavigationItem = { label: string; href: string; icon: LucideIcon; roles: readonly SchoolRole[] };
 export type SystemAdminNavigationGroup = { label: string; items: SystemAdminNavigationItem[] };
 
-const superAdmins: readonly SchoolRole[] = ['system_super_admin'];
-const academicAdmins: readonly SchoolRole[] = ['admin', 'system_super_admin', 'principal_admin', 'academics_admin', 'hod', 'deputy_principal'];
+const superAdmins: readonly SchoolRole[] = [...completeAdministratorRoles];
+const academicAdmins: readonly SchoolRole[] = ['admin', ...completeAdministratorRoles, 'academics_admin', 'hod'];
 const studentAdmins: readonly SchoolRole[] = [...academicAdmins, 'admissions_admin'];
 
 export const systemAdminNavigation: SystemAdminNavigationGroup[] = [
@@ -62,11 +62,13 @@ export const systemAdminNavigation: SystemAdminNavigationGroup[] = [
     { label: 'Website settings', href: '/system-admin/website-settings', icon: Settings, roles: superAdmins },
   ] },
   { label: 'Website and settings', items: [
-    { label: 'School notices', href: '/system-admin/announcements', icon: Megaphone, roles: ['system_super_admin', 'principal_admin'] },
+    { label: 'School notices', href: '/system-admin/announcements', icon: Megaphone, roles: superAdmins },
     { label: 'Settings', href: '/system-admin/settings', icon: Settings, roles: adminPortalRoles },
   ] },
   { label: 'Accounts and security', items: [
-    { label: 'User accounts', href: '/system-admin/users', icon: Users, roles: superAdmins },
+    { label: 'School Administrators', href: '/system-admin/school-administrators', icon: Users, roles: ['system_super_admin'] },
+    { label: 'Account Settings', href: '/system-admin/account-email', icon: LockKeyhole, roles: ['system_super_admin'] },
+    { label: 'User accounts', href: '/system-admin/users', icon: Users, roles: ['system_super_admin'] },
     { label: 'Staff accounts', href: '/system-admin/staff', icon: Users, roles: superAdmins },
     { label: 'My profile', href: '/profile', icon: Users, roles: adminPortalRoles },
     { label: 'Security and audit', href: '/system-admin/security', icon: LockKeyhole, roles: superAdmins },

@@ -1,4 +1,5 @@
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { completeAdministratorRoles } from '@/lib/school-domain';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
 const actions = [
@@ -10,7 +11,7 @@ const actions = [
 ];
 
 export default async function SystemAdminActivityView() {
-  await requireSchoolRole(['system_super_admin']);
+  await requireSchoolRole([...completeAdministratorRoles]);
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin.from('audit_logs')
     .select('id, actor_profile_id, action, entity, entity_id, created_at, details')

@@ -6,7 +6,7 @@ import SystemAdminOverview from '@/components/admin/SystemAdminOverview';
 import SystemAcademicOverview from '@/components/admin/SystemAcademicOverview';
 import AdmissionsOverview from '@/components/admissions/AdmissionsOverview';
 import LiveRecordsView, { type LiveTableName } from '@/components/live/LiveRecordsView';
-import { adminPortalRoles } from '@/lib/school-domain';
+import { adminPortalRoles, completeAdministratorRoles } from '@/lib/school-domain';
 import { requireSchoolRole } from '@/lib/supabase/auth';
 import { AcademicYearManager, SubjectManagement } from '@/components/academics/GradeBasedAcademicManagers';
 import GradingScaleManager from '@/components/academics/GradingScaleManager';
@@ -18,6 +18,8 @@ import SystemAdminSettingsHub from '@/components/admin/SystemAdminSettingsHub';
 import AnnouncementsManager, { type AnnouncementRecord } from '@/components/admin/AnnouncementsManager';
 import WebsiteManagementWorkspace from '@/components/admin/WebsiteManagementWorkspace';
 import ProfileWorkspace from '@/components/profile/ProfileWorkspace';
+import SchoolAdministratorsManager from '@/components/admin/SchoolAdministratorsManager';
+import PrimaryEmailSettings from '@/components/admin/PrimaryEmailSettings';
 
 type AcademicAdminRole = 'academics_admin' | 'system_super_admin';
 
@@ -57,11 +59,20 @@ export default async function SystemAdminModulePage({
   const search = await searchParams;
   const { profile } = await requireSchoolRole([...adminPortalRoles], '/access/super-admin/login');
   const notice = Array.isArray(search.notice) ? search.notice[0] : search.notice;
+  if (section === 'school-administrators') {
+    const { profile: owner } = await requireSchoolRole(['system_super_admin'], '/access/super-admin/login', true);
+    return <SchoolAdministratorsManager currentProfileId={owner.id} />;
+  }
+  if (section === 'account-email') {
+    const { user, profile } = await requireSchoolRole(['system_super_admin'], '/access/super-admin/login', true);
+    if (profile.role !== 'system_super_admin') redirect('/system-admin');
+    return <PrimaryEmailSettings currentEmail={user.email ?? null} />;
+  }
   if (section === 'profile') return <ProfileWorkspace />;
-  if (profile.role === 'system_super_admin' && section === 'website') {
+  if (completeAdministratorRoles.includes(profile.role) && section === 'website') {
     return <WebsiteManagementWorkspace section="overview" notice={notice} />;
   }
-  if (profile.role === 'system_super_admin' && section.startsWith('website-')) {
+  if (completeAdministratorRoles.includes(profile.role) && section.startsWith('website-')) {
     const websiteSection = section.slice('website-'.length);
     const websiteSectionMap: Record<string, 'settings' | 'media' | 'resources' | 'home' | 'about' | 'academics' | 'student-life' | 'facilities' | 'admissions' | 'news' | 'events' | 'gallery' | 'contact'> = {
       settings: 'settings',
@@ -83,7 +94,7 @@ export default async function SystemAdminModulePage({
   }
   if (section === 'settings') return <SystemAdminSettingsHub role={profile.role} />;
   if (section === 'announcements') {
-    const { supabase } = await requireSchoolRole(['system_super_admin', 'principal_admin'], '/access/super-admin/login');
+    const { supabase } = await requireSchoolRole([...completeAdministratorRoles], '/access/super-admin/login');
     const { data, error } = await supabase.from('announcements')
       .select('id,title,body,audience,published_at,created_at')
       .order('created_at', { ascending: false })
@@ -91,18 +102,20 @@ export default async function SystemAdminModulePage({
     if (error) throw new Error(`Could not load school announcements: ${error.message}`);
     return <AnnouncementsManager initialAnnouncements={(data ?? []) as AnnouncementRecord[]} />;
   }
-  const academicRole: AcademicAdminRole | null = profile.role === 'system_super_admin' || profile.role === 'academics_admin'
-    ? profile.role
-    : null;
+  const academicRole: AcademicAdminRole | null = completeAdministratorRoles.includes(profile.role)
+    ? 'system_super_admin'
+    : profile.role === 'academics_admin'
+      ? 'academics_admin'
+      : null;
   if (section === 'admissions') {
-    if (profile.role === 'system_super_admin' || profile.role === 'admissions_admin' || profile.role === 'principal_admin' || profile.role === 'admin') {
-      return <AdmissionsOverview role={profile.role} />;
+    if (completeAdministratorRoles.includes(profile.role) || profile.role === 'admissions_admin' || profile.role === 'admin') {
+      return <AdmissionsOverview role={completeAdministratorRoles.includes(profile.role) ? 'system_super_admin' : profile.role === 'admin' ? 'admin' : 'admissions_admin'} />;
     }
     redirect('/system-admin');
   }
   if (section === 'students') {
-    if (profile.role === 'system_super_admin' || profile.role === 'academics_admin' || profile.role === 'admissions_admin') {
-      return <AcademicStudentManagement role={profile.role} searchParams={search} />;
+    if (completeAdministratorRoles.includes(profile.role) || profile.role === 'academics_admin' || profile.role === 'admissions_admin') {
+      return <AcademicStudentManagement role={completeAdministratorRoles.includes(profile.role) ? 'system_super_admin' : profile.role === 'academics_admin' ? 'academics_admin' : 'admissions_admin'} searchParams={search} />;
     }
     redirect('/system-admin');
   }
@@ -146,12 +159,12 @@ export default async function SystemAdminModulePage({
     return <SystemAcademicOverview gradeLevel={grade || 'Grade 10'} role={role} />;
   }
   if (section === 'users') {
-    const { profile: superAdminProfile } = await requireSchoolRole(['system_super_admin'], '/access/super-admin/login');
+    const { profile: superAdminProfile } = await requireSchoolRole(['system_super_admin'], '/access/super-admin/login', true);
     const provisioningConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
     return <AccountAccessManager provisioningConfigured={provisioningConfigured} currentProfileId={superAdminProfile.id} />;
   }
   if (section === 'activity' || section === 'security') {
-    await requireSchoolRole(['system_super_admin'], '/access/super-admin/login');
+    await requireSchoolRole([...completeAdministratorRoles], '/access/super-admin/login');
     return <SystemAdminActivityView />;
   }
   if (section === 'academic-years') return <AcademicYearManager role={requireAcademicRole(academicRole)} />;
@@ -189,15 +202,15 @@ export default async function SystemAdminModulePage({
   }
   if (section === 'grading') return <GradingScaleManager role={requireAcademicRole(academicRole)} />;
   if (section === 'analytics') {
-    if (profile.role === 'system_super_admin') return <SystemAdminOverview />;
+    if (completeAdministratorRoles.includes(profile.role)) return <SystemAdminOverview />;
     return <AcademicWorkspace section="performance" gradeLevel="Grade 10" role={requireAcademicRole(academicRole)} />;
   }
   const table = tableMap[section];
   if (table) {
-    await requireSchoolRole(['system_super_admin'], '/access/super-admin/login');
+    await requireSchoolRole([...completeAdministratorRoles], '/access/super-admin/login');
     return <LiveRecordsView role="system_super_admin" title={section.replaceAll('-', ' ')} table={table} backHref="/system-admin" />;
   }
-  await requireSchoolRole(['system_super_admin']);
+  await requireSchoolRole([...completeAdministratorRoles], '/access/super-admin/login');
   return <SystemAdminDiagnostics section={section} />;
 }
 

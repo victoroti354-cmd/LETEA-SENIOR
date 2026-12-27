@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Activity, ArrowUpRight, Bell, Database, GraduationCap, LockKeyhole, ShieldCheck, Users } from 'lucide-react';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { completeAdministratorRoles } from '@/lib/school-domain';
 
 const trackedActions = [
   'school_account_provisioned',
@@ -21,7 +22,7 @@ function formatNumber(value: number | string | null) {
 }
 
 export default async function SystemAdminOverview() {
-  const { profile, supabase } = await requireSchoolRole(['system_super_admin']);
+  const { profile, supabase } = await requireSchoolRole([...completeAdministratorRoles]);
   const admin = createSupabaseAdminClient();
   const [profiles, staff, students, guardians, active, suspended, pending, disabled, classes, currentYear, unread, audit] = await Promise.all([
     getCount(admin.from('profiles').select('id', { count: 'exact', head: true })),
