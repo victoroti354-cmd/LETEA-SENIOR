@@ -30,7 +30,7 @@ export default function Home() {
         <div className="relative mx-auto grid min-h-[650px] max-w-7xl items-center gap-12 px-5 py-20 md:min-h-[710px] md:grid-cols-[1.05fr_.95fr] md:py-28">
           <div className="max-w-2xl">
             <p className="eyebrow mb-6 inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[.2em] text-amber-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-gold" /> A place to learn and thrive
+              <span className="h-1.5 w-1.5 rounded-full bg-gold" /> WITH KNOWLEDGE, WE SOAR
             </p>
             <h1 className="text-5xl font-extrabold leading-[1.06] tracking-tight md:text-7xl">Discover your potential. <span className="text-amber-300">Shape your future.</span></h1>
             <p className="mt-6 max-w-xl text-base leading-8 text-slate-100 md:text-lg">Welcome to LETEA SENIOR SCHOOL — a community committed to learning, character and helping every student take their next step with confidence.</p>
