@@ -132,12 +132,12 @@ export default function RoleLoginForm({ role, portalName, recovery = false, serv
 
   const heading = recovery
     ? recoverySession ? 'Choose a new password' : 'Recover your password'
-    : `Sign in to ${portalName ?? 'your portal'}`;
+    : portalName ?? 'School portal';
 
   return (
     <main className="grid min-h-screen bg-mist lg:grid-cols-[1fr_.85fr]">
-      <section className="relative hidden overflow-hidden bg-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_15%,rgba(215,173,89,.2),transparent_35%)]" />
+      <section className="portal-login-photo relative hidden overflow-hidden bg-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="portal-login-shade absolute inset-0" />
         <Link href="/" className="relative inline-flex items-center gap-3">
           <SchoolLogo height={48} />
           <span><span className="block font-extrabold tracking-wide">LETEA</span><span className="block text-[9px] font-bold tracking-[.2em] text-slate-300">SENIOR SCHOOL</span></span>
@@ -156,17 +156,15 @@ export default function RoleLoginForm({ role, portalName, recovery = false, serv
             <Link href="/login" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-navy"><ArrowLeft size={16} /> Portal access</Link>
             <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-navy hover:text-amber-800"><ArrowLeft size={16} /> School website</Link>
           </div>
-          <div className="mt-9">
-            <SchoolLogo height={58} />
-            <p className="eyebrow mt-6 text-amber-800">{recovery ? 'Account security' : portalName}</p>
+          <div className="mt-9 text-center">
+            <div className="flex justify-center"><SchoolLogo height={58} /></div>
+            <p className="eyebrow mt-6 text-amber-800">{recovery ? 'Account security' : 'School portal'}</p>
             <h2 className="mt-2 text-3xl font-extrabold text-navy">{heading}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {recovery
-                ? recoverySession ? 'Set a new password for your school account.' : 'Enter your school email to request a secure recovery link.'
-                : role === 'student'
-                    ? 'For first sign-in, use your admission number as both username and temporary password. You will be asked to create a private password immediately.'
-                  : 'Use your assigned username for first access or registered email for later sign-ins.'}
-            </p>
+            {recovery && (
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                {recoverySession ? 'Set a new password for your school account.' : 'Enter your school email to request a secure recovery link.'}
+              </p>
+            )}
           </div>
 
           {!supabaseConfigured || (!recovery && !serverAuthConfigured) ? (
@@ -197,7 +195,7 @@ export default function RoleLoginForm({ role, portalName, recovery = false, serv
                 <input type="checkbox" checked={rememberEmail} onChange={(event) => setRememberEmail(event.target.checked)} className="h-4 w-4 accent-amber-700" />
                 Remember my email on this device
               </label>}
-              <SubmitButton busy={busy} idleText="Sign in securely" busyText="Signing in…" />
+              <SubmitButton busy={busy} idleText="Sign in" busyText="Signing in…" />
               {message && <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{message}</p>}
               {role !== 'student' && role !== 'parent'
                 ? <Link href="/login?recovery=1" className="block w-full text-center text-sm font-semibold text-navy underline underline-offset-2">Forgot password?</Link>
