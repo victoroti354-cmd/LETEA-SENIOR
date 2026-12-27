@@ -110,6 +110,31 @@ export default function AccountAccessManager({ provisioningConfigured, currentPr
       || account.id.toLowerCase().includes(query);
   });
 
+  async function permanentlyDeleteTeacher(account: Account) {
+    const typed = window.prompt(`PERMANENT DELETE: Type DELETE TEACHER to permanently remove ${account.full_name || 'this teacher'} (${account.username || account.id}). This cannot be undone.`);
+    if (typed !== 'DELETE TEACHER') return;
+    setBusyAccountId(account.id);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/system-admin/users', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileId: account.id, confirmation: typed }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? 'The teacher account could not be permanently deleted.');
+      setNotice(`${account.full_name || 'Teacher'} was permanently deleted.`);
+      await loadAccounts();
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'The teacher account could not be permanently deleted.');
+    } finally {
+      setBusyAccountId('');
+    }
+  }
+
   async function updateAccountStatus(account: Account, status: 'active' | 'suspended' | 'disabled') {
     setBusyAccountId(account.id);
     setError('');
@@ -249,6 +274,7 @@ export default function AccountAccessManager({ provisioningConfigured, currentPr
                           {account.is_active && <button type="button" disabled={busyAccountId === account.id} onClick={() => void updateAccountStatus(account, 'disabled')} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-800 hover:bg-red-50 disabled:opacity-50">Disable</button>}
                           {account.role === 'principal_admin' && <button type="button" disabled={busyAccountId === account.id || !account.is_active || account.password_change_required} onClick={() => void changePrincipalSuperAdminRole(account, true)} title={!account.is_active ? 'The principal account must be active.' : account.password_change_required ? 'The principal must change the initial password before elevation.' : 'Grant Super Admin access to this principal.'} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50">Grant Super Admin</button>}
                           {account.role === 'system_super_admin' && account.id !== currentProfileId && <button type="button" disabled={busyAccountId === account.id} onClick={() => void changePrincipalSuperAdminRole(account, false)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Return to Principal</button>}
+                          {account.role === 'teacher' && <button type="button" disabled={busyAccountId === account.id} onClick={() => void permanentlyDeleteTeacher(account)} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-bold text-red-800 hover:bg-red-50 disabled:opacity-50">Permanently delete</button>}
                           {account.role === 'teacher' && <AccountPasswordResetButton
                             profileId={account.id}
                             accountRole="teacher"

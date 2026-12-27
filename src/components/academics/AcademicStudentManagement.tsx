@@ -295,7 +295,7 @@ export default async function AcademicStudentManagement({
               <td className="px-4 py-3 capitalize">{student.status}{!classRow ? ' · awaiting placement' : ''}</td>
               <td className="px-4 py-3">{failedProvisioning ? <span className="font-semibold text-rose-700">Provisioning failed</span> : <span className="text-slate-500">—</span>}</td>
               <td className="space-y-2 px-4 py-3"><Link href={`${baseHref}?student=${student.id}`} className="block font-bold text-navy underline">Academic details</Link>{canRetryProvisioning && <StudentAccountProvisioningButton applicationId={failedProvisioning.applicationId} classId={failedProvisioning.classId} studentName={studentName} />}{failedProvisioning && !canRetryProvisioning && <span className="text-xs text-amber-800">Account recovery needs placement review.</span>}</td>
-              <td className="px-4 py-3">{role === 'admissions_admin' ? '—' : <StudentManagementActions studentId={student.id} studentName={studentName} admissionNumber={student.admission_number} assessmentNumber={student.knec_assessment_number} status={student.status} />}</td>
+              <td className="px-4 py-3">{role === 'admissions_admin' ? '—' : <StudentManagementActions studentId={student.id} studentName={studentName} admissionNumber={student.admission_number} assessmentNumber={student.knec_assessment_number} status={student.status} allowPermanentDelete={role === 'system_super_admin'} />}</td>
             </tr>;
           })}{!filteredStudents.length && <tr><td colSpan={8} className="p-5 text-center text-slate-500">No student records match these filters.</td></tr>}</tbody>
         </table>
