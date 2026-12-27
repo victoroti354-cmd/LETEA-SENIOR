@@ -9,6 +9,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (error || !assignment?.attachment_path) notFound();
   const { data: file, error: signedError } = await supabase.storage
     .from('academic-assignment-files').createSignedUrl(assignment.attachment_path, 60);
-  if (signedError) throw new Error(`Could not create an authorized assignment download: ${signedError.message}`);
+  if (signedError) {
+    console.error('[academic-download]', { operation: 'assignment-signed-url', code: signedError.name });
+    return Response.json({ error: 'The assignment file could not be opened securely.' }, { status: 500, headers: { 'Cache-Control': 'no-store, private' } });
+  }
   redirect(file.signedUrl);
 }

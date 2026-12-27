@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SystemAdminPage() {
-  const { profile } = await requireSchoolRole([...adminPortalRoles]);
+  const { profile } = await requireSchoolRole([...adminPortalRoles], '/access/super-admin/login');
   if (profile.role === 'system_super_admin') return <SystemAdminOverview />;
   if (profile.role === 'academics_admin') return <SystemAcademicOverview gradeLevel="Grade 10" role="academics_admin" />;
   if (profile.role === 'admissions_admin' || profile.role === 'principal_admin' || profile.role === 'admin') {

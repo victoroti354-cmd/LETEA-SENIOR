@@ -3,6 +3,7 @@ import { portalForRole, rolesForPortal, type SchoolRole } from '@/lib/school-dom
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseRouteClient } from '@/lib/supabase/server';
 import { isSameOriginJsonPost } from '@/lib/supabase/route-security';
+import { resolveRateLimitAddress } from '@/lib/security/client-ip';
 
 const genericLoginError = 'Sign-in failed. Check your username or email and password, or contact the school administrator.';
 const allowedRoles: SchoolRole[] = ['system_super_admin', 'teacher', 'student'];
@@ -49,9 +50,7 @@ export async function POST(request: Request) {
 
   try {
     const admin = createSupabaseAdminClient();
-    const ipAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-      || request.headers.get('x-real-ip')
-      || 'unknown';
+    const ipAddress = resolveRateLimitAddress(request.headers);
     const identifierBucket = createHash('sha256')
       .update(`identifier\n${requestedRole}\n${identifier.toLowerCase()}`)
       .digest('hex');

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { validateUploadedFile, type UploadKind } from '@/lib/security/file-validation';
 
 const gradeLevels = new Set(['Grade 10', 'Grade 11', 'Grade 12']);
 const learningResourceCategories = new Map([
@@ -1141,19 +1142,9 @@ export async function uploadGradeLearningMaterial(formData: FormData) {
     if (!allocation) throw new Error('You are not allocated to teach this grade and subject.');
   }
   const file = formData.get('file');
-  const allowedTypes = new Set([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-powerpoint',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    'image/jpeg',
-    'image/png',
-  ]);
   if (!(file instanceof File) || file.size === 0) throw new Error('Choose a learning resource file.');
-  if (!allowedTypes.has(file.type)) throw new Error('Upload a PDF, Word, PowerPoint, JPEG or PNG file.');
-  if (file.size > 25 * 1024 * 1024) throw new Error('Learning resource files must be 25 MB or smaller.');
-  const fileName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-120) || 'resource';
+  const validation = await validateUploadedFile(file, ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'jpeg', 'png'], 25 * 1024 * 1024);
+  const fileName = validation.safeName;
   const storagePath = `${user.id}/${crypto.randomUUID()}-${fileName}`;
   const { error: uploadError } = await supabase.storage.from('academic-learning-centre')
     .upload(storagePath, file, { contentType: file.type, cacheControl: '60', upsert: false });
@@ -1241,27 +1232,18 @@ export async function updateGradeLearningMaterial(formData: FormData) {
   }
   const replacement = formData.get('file');
   const newFile = replacement instanceof File && replacement.size > 0 ? replacement : null;
+  let replacementName: string | null = null;
   let newPath: string | null = null;
   if (newFile) {
-    const allowed = new Set([
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.ms-powerpoint',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'image/jpeg',
-      'image/png',
-    ]);
-    if (!allowed.has(newFile.type)) throw new Error('Upload a PDF, Word, PowerPoint, JPEG or PNG file.');
-    if (newFile.size > 25 * 1024 * 1024) throw new Error('Learning resource files must be 25 MB or smaller.');
-    const fileName = newFile.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-120) || 'resource';
-    newPath = `${user.id}/${crypto.randomUUID()}-${fileName}`;
+    const validation = await validateUploadedFile(newFile, ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'jpeg', 'png'], 25 * 1024 * 1024);
+    replacementName = validation.safeName;
+    newPath = `${user.id}/${crypto.randomUUID()}-${replacementName}`;
     const { error } = await supabase.storage.from('academic-learning-centre')
       .upload(newPath, newFile, { contentType: newFile.type, cacheControl: '60', upsert: false });
     if (error) throw new Error(`Could not upload the replacement file: ${error.message}`);
   }
   const { error } = await supabase.from('learning_materials').update({
-    title: learningMaterialTitle('', resourceType, newFile?.name),
+    title: learningMaterialTitle('', resourceType, replacementName ?? undefined),
     description: null,
     topic: null,
     subject_id: subjectId,
@@ -1347,8 +1329,7 @@ export async function createGradeAssignment(formData: FormData) {
   const file = formData.get('attachment');
   let attachmentPath: string | null = null;
   if (file instanceof File && file.size > 0) {
-    validateAssignmentFile(file);
-    const fileName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-120) || 'assignment';
+    const fileName = (await validateAssignmentFile(file)).safeName;
     attachmentPath = `${user.id}/assignments/${crypto.randomUUID()}-${fileName}`;
     const { error: uploadError } = await supabase.storage.from('academic-assignment-files')
       .upload(attachmentPath, file, { contentType: file.type, cacheControl: '60', upsert: false });
@@ -1445,7 +1426,7 @@ export async function submitGradeAssignment(formData: FormData) {
   const rawFile = formData.get('submission_file');
   const submissionFile = rawFile instanceof File && rawFile.size > 0 ? rawFile : null;
   if (!submissionText && !submissionFile) throw new Error('Enter a response or attach your completed work.');
-  if (submissionFile) validateAssignmentFile(submissionFile);
+  const submissionValidation = submissionFile ? await validateAssignmentFile(submissionFile) : null;
   const [assignmentResult, studentResult] = await Promise.all([
     supabase.from('assignment_records')
       .select('id,academic_year_id,grade_level,subject_id,published_at,due_at,submission_type')
@@ -1480,7 +1461,7 @@ export async function submitGradeAssignment(formData: FormData) {
 
   let storagePath: string | null = null;
   if (submissionFile) {
-    const fileName = submissionFile.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-120) || 'submission';
+    const fileName = submissionValidation?.safeName ?? 'submission.pdf';
     storagePath = `${user.id}/submissions/${crypto.randomUUID()}-${fileName}`;
     const { error: uploadError } = await supabase.storage.from('academic-assignment-files')
       .upload(storagePath, submissionFile, { contentType: submissionFile.type, cacheControl: '60', upsert: false });
@@ -1533,18 +1514,8 @@ export async function uploadLearningMaterial(formData: FormData) {
   const resourceType = requiredText(formData, 'resource_type', 'Resource type');
   const visibility = requiredText(formData, 'visibility_scope', 'Visibility');
   const file = formData.get('file');
-  const allowedTypes = new Set([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-powerpoint',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    'image/jpeg',
-    'image/png',
-  ]);
   if (!(file instanceof File) || file.size === 0) throw new Error('Choose a learning resource file.');
-  if (!allowedTypes.has(file.type)) throw new Error('Upload a PDF, Word, PowerPoint, JPEG or PNG file.');
-  if (file.size > 25 * 1024 * 1024) throw new Error('Learning resource files must be 25 MB or smaller.');
+  const validation = await validateUploadedFile(file, ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'jpeg', 'png'], 25 * 1024 * 1024);
   if (!['class', 'grade', 'stream', 'selected'].includes(visibility)) throw new Error('Choose a valid visibility scope.');
   if (title.length > 150) throw new Error('Resource title cannot exceed 150 characters.');
   if (!['note', 'learning_guide', 'worksheet', 'assignment', 'practical_guide', 'presentation', 'other'].includes(resourceType)) {
@@ -1577,7 +1548,7 @@ export async function uploadLearningMaterial(formData: FormData) {
   }
   if (visibility !== 'selected' && selectedIds.length) throw new Error('Selected learners are only allowed with selected visibility.');
 
-  const fileName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-120) || 'resource';
+  const fileName = validation.safeName;
   const storagePath = `${user.id}/${crypto.randomUUID()}-${fileName}`;
   const { error: uploadError } = await supabase.storage.from('academic-learning-centre')
     .upload(storagePath, file, { contentType: file.type, cacheControl: '60', upsert: false });
@@ -1614,17 +1585,8 @@ export async function uploadLearningMaterial(formData: FormData) {
 }
 
 function validateAssignmentFile(file: File) {
-  const allowedTypes = new Set([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-powerpoint',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    'image/jpeg',
-    'image/png',
-  ]);
-  if (!allowedTypes.has(file.type)) throw new Error('Attach a PDF, Word, PowerPoint, JPEG or PNG file.');
-  if (file.size > 25 * 1024 * 1024) throw new Error('Assignment files must be 25 MB or smaller.');
+  const kinds: UploadKind[] = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'jpeg', 'png'];
+  return validateUploadedFile(file, kinds, 25 * 1024 * 1024);
 }
 
 export async function createAssignment(formData: FormData) {
@@ -1653,8 +1615,7 @@ export async function createAssignment(formData: FormData) {
   const file = formData.get('attachment');
   let attachmentPath: string | null = null;
   if (file instanceof File && file.size > 0) {
-    validateAssignmentFile(file);
-    const fileName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-120) || 'assignment';
+    const fileName = (await validateAssignmentFile(file)).safeName;
     attachmentPath = `${user.id}/assignments/${crypto.randomUUID()}-${fileName}`;
     const { error: uploadError } = await supabase.storage.from('academic-assignment-files')
       .upload(attachmentPath, file, { contentType: file.type, cacheControl: '60', upsert: false });
@@ -1714,7 +1675,7 @@ export async function submitAssignment(formData: FormData) {
   const file = formData.get('submission_file');
   const submissionFile = file instanceof File && file.size > 0 ? file : null;
   if (!submissionText && !submissionFile) throw new Error('Enter a response or attach your completed work.');
-  if (submissionFile) validateAssignmentFile(submissionFile);
+  const submissionValidation = submissionFile ? await validateAssignmentFile(submissionFile) : null;
   const { data: assignment, error: assignmentError } = await supabase.from('assignment_records')
     .select('id,class_id,published_at,due_at').eq('id', assignmentId).single();
   if (assignmentError) throw new Error(assignmentError.message);
@@ -1734,7 +1695,7 @@ export async function submitAssignment(formData: FormData) {
 
   let storagePath: string | null = null;
   if (submissionFile) {
-    const fileName = submissionFile.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-120) || 'submission';
+    const fileName = submissionValidation?.safeName ?? 'submission.pdf';
     storagePath = `${user.id}/submissions/${crypto.randomUUID()}-${fileName}`;
     const { error: uploadError } = await supabase.storage.from('academic-assignment-files')
       .upload(storagePath, submissionFile, { contentType: submissionFile.type, cacheControl: '60', upsert: false });

@@ -30,8 +30,8 @@ export const metadata: Metadata = {
     images: [canonicalUrl('/letea-school-crest.webp')],
   },
   icons: {
-    icon: [{ url: '/icon', type: 'image/png', sizes: '64x64' }],
-    apple: [{ url: '/icon', type: 'image/png', sizes: '64x64' }],
+    icon: [{ url: '/favicon.png', type: 'image/png', sizes: '64x64' }],
+    apple: [{ url: '/favicon.png', type: 'image/png', sizes: '64x64' }],
   },
   ...(googleVerification ? { verification: { google: googleVerification } } : {}),
 };

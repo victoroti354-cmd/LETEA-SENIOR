@@ -28,12 +28,21 @@ export async function GET(request: Request) {
 
   if (report === 'students') {
     const { data, error } = await supabase.from('students').select('admission_number,first_name,last_name,class_id,status,admission_status,created_at').order('created_at', { ascending: false }).limit(5000);
-    if (error) return Response.json({ error: error.message }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+    if (error) {
+      console.error('[admission-report]', { operation: 'student-register', code: error.code });
+      return Response.json({ error: 'The student register could not be generated.' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+    }
     const classIds = Array.from(new Set((data ?? []).flatMap((student) => student.class_id ? [student.class_id] : [])));
     const classResult = classIds.length ? await supabase.from('classes').select('id,name,grade_level,academic_year_id').in('id', classIds) : { data: [], error: null };
-    if (classResult.error) return Response.json({ error: classResult.error.message }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+    if (classResult.error) {
+      console.error('[admission-report]', { operation: 'load-classes', code: classResult.error.code });
+      return Response.json({ error: 'The student register could not be generated.' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+    }
     const yearsResult = await supabase.from('academic_years').select('id,name');
-    if (yearsResult.error) return Response.json({ error: yearsResult.error.message }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+    if (yearsResult.error) {
+      console.error('[admission-report]', { operation: 'load-academic-years', code: yearsResult.error.code });
+      return Response.json({ error: 'The student register could not be generated.' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+    }
     const years = new Map((yearsResult.data ?? []).map((year) => [year.id, year.name]));
     const classes = new Map((classResult.data ?? []).map((classRow) => [classRow.id, `${classRow.grade_level ?? ''} ${classRow.name} (${years.get(classRow.academic_year_id) ?? ''})`]));
     return csvResponse(
@@ -48,7 +57,10 @@ export async function GET(request: Request) {
   let query = supabase.from('admission_applications').select('application_number,applicant_name,requested_class,academic_year,guardian_name,guardian_email,guardian_phone,status,admission_number,created_at').order('created_at', { ascending: false }).limit(5000);
   if (status) query = query.eq('status', status);
   const { data, error } = await query;
-  if (error) return Response.json({ error: error.message }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+  if (error) {
+    console.error('[admission-report]', { operation: 'application-register', code: error.code });
+    return Response.json({ error: 'The application register could not be generated.' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+  }
   return csvResponse(
     ['Application reference', 'Learner', 'Requested grade', 'Academic year', 'Guardian', 'Guardian email', 'Guardian phone', 'Status', 'Admission number', 'Submitted at'],
     (data ?? []).map((application) => [application.application_number, application.applicant_name, application.requested_class, application.academic_year, application.guardian_name, application.guardian_email, application.guardian_phone, application.status, application.admission_number, application.created_at]),

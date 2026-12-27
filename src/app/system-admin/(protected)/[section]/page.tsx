@@ -55,7 +55,7 @@ export default async function SystemAdminModulePage({
 }) {
   const { section } = await params;
   const search = await searchParams;
-  const { profile } = await requireSchoolRole([...adminPortalRoles]);
+  const { profile } = await requireSchoolRole([...adminPortalRoles], '/access/super-admin/login');
   const notice = Array.isArray(search.notice) ? search.notice[0] : search.notice;
   if (section === 'profile') return <ProfileWorkspace />;
   if (profile.role === 'system_super_admin' && section === 'website') {
@@ -83,7 +83,7 @@ export default async function SystemAdminModulePage({
   }
   if (section === 'settings') return <SystemAdminSettingsHub role={profile.role} />;
   if (section === 'announcements') {
-    const { supabase } = await requireSchoolRole(['system_super_admin', 'principal_admin']);
+    const { supabase } = await requireSchoolRole(['system_super_admin', 'principal_admin'], '/access/super-admin/login');
     const { data, error } = await supabase.from('announcements')
       .select('id,title,body,audience,published_at,created_at')
       .order('created_at', { ascending: false })
@@ -146,12 +146,12 @@ export default async function SystemAdminModulePage({
     return <SystemAcademicOverview gradeLevel={grade || 'Grade 10'} role={role} />;
   }
   if (section === 'users') {
-    const { profile: superAdminProfile } = await requireSchoolRole(['system_super_admin']);
+    const { profile: superAdminProfile } = await requireSchoolRole(['system_super_admin'], '/access/super-admin/login');
     const provisioningConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
     return <AccountAccessManager provisioningConfigured={provisioningConfigured} currentProfileId={superAdminProfile.id} />;
   }
   if (section === 'activity' || section === 'security') {
-    await requireSchoolRole(['system_super_admin']);
+    await requireSchoolRole(['system_super_admin'], '/access/super-admin/login');
     return <SystemAdminActivityView />;
   }
   if (section === 'academic-years') return <AcademicYearManager role={requireAcademicRole(academicRole)} />;
@@ -194,7 +194,7 @@ export default async function SystemAdminModulePage({
   }
   const table = tableMap[section];
   if (table) {
-    await requireSchoolRole(['system_super_admin']);
+    await requireSchoolRole(['system_super_admin'], '/access/super-admin/login');
     return <LiveRecordsView role="system_super_admin" title={section.replaceAll('-', ' ')} table={table} backHref="/system-admin" />;
   }
   await requireSchoolRole(['system_super_admin']);

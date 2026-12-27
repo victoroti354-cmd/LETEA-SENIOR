@@ -3,7 +3,6 @@ import RoleLoginForm from '@/components/auth/RoleLoginForm';
 import type { SchoolRole } from '@/lib/school-domain';
 
 const portalBySlug: Record<string, { role: SchoolRole; name: string }> = {
-  'super-admin': { role: 'system_super_admin', name: 'Super Admin' },
   teacher: { role: 'teacher', name: 'Teacher' },
   student: { role: 'student', name: 'Student' },
 };

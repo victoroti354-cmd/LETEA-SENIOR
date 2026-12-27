@@ -13,27 +13,27 @@ export type AuthenticatedProfile = {
   password_change_required: boolean;
 };
 
-export async function requireSchoolRole(allowedRoles: SchoolRole[]): Promise<{
+export async function requireSchoolRole(allowedRoles: SchoolRole[], loginPath = '/login'): Promise<{
   user: User;
   profile: AuthenticatedProfile;
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
 }> {
-  const context = await getCachedAuthenticatedContext();
+  const context = await getCachedAuthenticatedContext(loginPath);
   const { profile } = context;
-  if (!profile.is_active || profile.account_status !== 'active') redirect('/login?error=inactive');
+  if (!profile.is_active || profile.account_status !== 'active') redirect(`${loginPath}?error=inactive`);
   if (profile.password_change_required) redirect('/change-password');
   if (!allowedRoles.includes(profile.role)) redirect(portalForRole[profile.role]);
   return context;
 }
 
-const getCachedAuthenticatedContext = cache(async (): Promise<{
+const getCachedAuthenticatedContext = cache(async (loginPath: string): Promise<{
   user: User;
   profile: AuthenticatedProfile;
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
 }> => {
   const supabase = await createSupabaseServerClient();
   const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) redirect('/login');
+  if (userError || !userData.user) redirect(loginPath);
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
@@ -42,6 +42,6 @@ const getCachedAuthenticatedContext = cache(async (): Promise<{
     .maybeSingle();
 
   if (profileError) throw new Error(`Could not verify the authenticated school profile: ${profileError.message}`);
-  if (!profile || !isSchoolRole(profile.role)) redirect('/login?error=profile');
+  if (!profile || !isSchoolRole(profile.role)) redirect(`${loginPath}?error=profile`);
   return { user: userData.user, profile, supabase };
 });

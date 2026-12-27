@@ -218,6 +218,8 @@ export default function RoleLoginForm({ role, portalName, recovery = false, serv
 }
 
 function AccountCreationLink({ role }: { role: SchoolRole }) {
+  if (role === 'system_super_admin') return null;
+
   const action = role === 'student'
     ? {
       href: '/admissions',
@@ -230,12 +232,6 @@ function AccountCreationLink({ role }: { role: SchoolRole }) {
         label: 'Need a guardian account? Request verification',
         detail: 'Admissions must verify your identity and learner link before portal access.',
       }
-      : role === 'system_super_admin'
-        ? {
-          href: '/system-admin/setup',
-          label: 'Initial system setup',
-          detail: 'One-time setup is available only before the first Super Admin account exists.',
-        }
       : {
         href: '/contact',
         label: 'Need a school account?',

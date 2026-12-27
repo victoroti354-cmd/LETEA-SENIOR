@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { validateUploadedFile } from '@/lib/security/file-validation';
 
 const fieldClass = 'mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-amber-700 focus:ring-2 focus:ring-amber-700/10';
 
@@ -142,8 +143,93 @@ export function AdmissionsApplicationForm({
     }
 
     setBusy(true);
+    const intents: Array<Record<string, unknown>> = [];
     try {
-      const response = await fetch('/api/admissions/applications', { method: 'POST', body: values });
+      const supabase = createSupabaseBrowserClient();
+      for (const [field, , documentType] of admissionDocumentFields) {
+        const file = values.get(field);
+        if (!(file instanceof File) || file.size === 0) continue;
+        if (file.size > 12 * 1024 * 1024) throw new Error('Supporting documents must be 12 MB or smaller.');
+        const validation = await validateUploadedFile(file, ['pdf', 'doc', 'docx', 'jpeg', 'png'], 12 * 1024 * 1024);
+        const authorizeResponse = await fetch('/api/admissions/uploads', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            documentType,
+            fileName: validation.safeName,
+            mimeType: file.type,
+            size: file.size,
+          }),
+        });
+        const authorized = await authorizeResponse.json() as {
+          intent?: Record<string, unknown> & { path: string; token: string; mimeType: string };
+          signedUpload?: { path: string; token: string };
+          error?: string;
+        };
+        if (!authorizeResponse.ok || !authorized.intent || !authorized.signedUpload) {
+          throw new Error(authorized.error ?? 'A supporting document could not be prepared securely.');
+        }
+        const { error: uploadError } = await supabase.storage
+          .from('school-admission-documents')
+          .uploadToSignedUrl(authorized.intent.path, authorized.intent.token, file, {
+            cacheControl: '300',
+            contentType: authorized.intent.mimeType,
+            upsert: false,
+          });
+        if (uploadError) throw new Error('A supporting document could not be uploaded. Please try again.');
+        intents.push(authorized.intent);
+      }
+
+      const applicationPayload: Record<string, unknown> = {};
+      for (const [key, maximum] of Object.entries({
+        applicantName: 100,
+        dateOfBirth: 10,
+        gender: 32,
+        requestedGrade: 16,
+        academicYear: 30,
+        admissionTerm: 30,
+        pathwayPreference: 36,
+        trackPreference: 36,
+        guardianName: 100,
+        guardianRelationship: 50,
+        guardianEmail: 254,
+        guardianPhone: 30,
+        guardianAddress: 300,
+        guardianOccupation: 100,
+        previousSchoolName: 150,
+        previousSchoolLocation: 150,
+        previousSchoolContact: 100,
+        previousGrade: 40,
+        nationality: 80,
+        county: 80,
+        subcounty: 100,
+        residentialAddress: 300,
+        studentContact: 30,
+        birthCertificateReference: 100,
+        secondGuardianName: 100,
+        secondGuardianRelationship: 50,
+        secondGuardianPhone: 30,
+        secondGuardianEmail: 254,
+      })) {
+        const value = values.get(key);
+        applicationPayload[key] = typeof value === 'string' ? value : '';
+        if (typeof applicationPayload[key] === 'string' && applicationPayload[key].length > maximum) {
+          throw new Error('Some application details exceed the allowed length.');
+        }
+      }
+      applicationPayload.subjectPreferences = values.getAll('subjectPreferences');
+      applicationPayload.declarationAcknowledged = values.get('declarationAcknowledged') === 'on';
+      applicationPayload.documents = intents;
+
+      const response = await fetch('/api/admissions/applications', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(applicationPayload),
+      });
       const data = await response.json() as { applicationNumber?: string; trackingToken?: string; error?: string };
       if (!response.ok) throw new Error(data.error ?? 'The application could not be submitted.');
       if (!data.applicationNumber || !data.trackingToken) throw new Error('The application was submitted but private tracking details were not returned.');
@@ -152,11 +238,20 @@ export function AdmissionsApplicationForm({
       setPathway('');
       setTrack('');
       setSuccess('Application submitted securely. Save the private tracking token below; it will not be shown again.');
-      setApplication({
-        applicationNumber: data.applicationNumber,
-        trackingToken: data.trackingToken,
-      });
+      setApplication({ applicationNumber: data.applicationNumber, trackingToken: data.trackingToken });
     } catch (submissionError) {
+      if (intents.length) {
+        try {
+          await fetch('/api/admissions/uploads', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ operation: 'cleanup', intents }),
+          });
+        } catch {
+          // Cleanup is best-effort; the signed intent prevents orphan overwrite.
+        }
+      }
       setError(submissionError instanceof Error ? submissionError.message : 'We could not submit this application. Please try again.');
     } finally {
       setBusy(false);

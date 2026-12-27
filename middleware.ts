@@ -5,10 +5,17 @@ import type { Database } from '@/lib/supabase/database.types';
 import { isSchoolRole, portalForRole } from '@/lib/school-domain';
 
 export async function middleware(request: NextRequest) {
+  if (/^\/system-admin\/login\/?$/.test(request.nextUrl.pathname)) {
+    return NextResponse.redirect(new URL('/access/super-admin/login', request.url));
+  }
+  const isPrivateAdminLogin = /^\/access\/super-admin\/login\/?$/.test(request.nextUrl.pathname);
+  if (isPrivateAdminLogin) return NextResponse.next();
+  const loginPath = request.nextUrl.pathname.startsWith('/system-admin') ? '/access/super-admin/login' : '/login';
+
   if (!supabaseConfigured) {
     const response = NextResponse.next();
     return supabaseConfigIncomplete
-      ? redirectWithCookies(request, response, '/login?error=config')
+      ? redirectWithCookies(request, response, `${loginPath}?error=config`)
       : response;
   }
 
@@ -26,7 +33,9 @@ export async function middleware(request: NextRequest) {
   });
 
   const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) return redirectWithCookies(request, response, '/login');
+  if (userError || !userData.user) {
+    return redirectWithCookies(request, response, loginPath);
+  }
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')

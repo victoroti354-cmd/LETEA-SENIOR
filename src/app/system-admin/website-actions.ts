@@ -5,8 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isWebsiteSection } from '@/lib/website-content';
 import { requireSchoolRole } from '@/lib/supabase/auth';
-
-const imageMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+import { validateUploadedFile } from '@/lib/security/file-validation';
 
 function textValue(formData: FormData, key: string, maximum: number) {
   const value = String(formData.get(key) ?? '').trim();
@@ -43,11 +42,8 @@ async function uploadWebsiteImage(
   file: File,
   folder: string,
 ) {
-  if (!file.size) return null;
-  if (file.size > 10 * 1024 * 1024) throw new Error('Website images must be 10 MB or smaller.');
-  if (!imageMimeTypes.has(file.type)) throw new Error('Upload a JPG, PNG or WebP image.');
-  const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'image';
-  const path = `${folder}/${randomUUID()}.${extension}`;
+  const validation = await validateUploadedFile(file, ['jpeg', 'png', 'webp'], 10 * 1024 * 1024);
+  const path = `${folder}/${randomUUID()}${validation.safeName.slice(validation.safeName.lastIndexOf('.'))}`;
   const { error } = await supabase.storage.from('website-content-media').upload(path, file, {
     cacheControl: '3600',
     contentType: file.type,

@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { isSameOriginJsonPost } from '@/lib/supabase/route-security';
+import { resolveRateLimitAddress } from '@/lib/security/client-ip';
 
 export async function POST(request: Request) {
   if (!isSameOriginJsonPost(request)) return Response.json({ error: 'Request rejected.' }, { status: 403 });
@@ -33,9 +34,7 @@ export async function POST(request: Request) {
 
   try {
     const admin = createSupabaseAdminClient();
-    const ipAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-      || request.headers.get('x-real-ip')
-      || 'unknown';
+    const ipAddress = resolveRateLimitAddress(request.headers);
     const attemptKey = createHash('sha256').update(`super-admin-setup\n${ipAddress}`).digest('hex');
     const { data: allowed, error: limitError } = await admin.rpc('consume_school_login_attempt', {
       attempt_bucket_key: attemptKey,

@@ -10,6 +10,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const { data: signedFile, error: signedError } = await supabase.storage
     .from('academic-learning-centre').createSignedUrl(material.storage_path, 60);
-  if (signedError) throw new Error(`Could not create an authorized learning resource download: ${signedError.message}`);
+  if (signedError) {
+    console.error('[academic-download]', { operation: 'learning-material-signed-url', code: signedError.name });
+    return Response.json({ error: 'The learning resource could not be opened securely.' }, { status: 500, headers: { 'Cache-Control': 'no-store, private' } });
+  }
   redirect(signedFile.signedUrl);
 }

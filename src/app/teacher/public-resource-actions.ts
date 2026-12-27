@@ -4,15 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireSchoolRole } from '@/lib/supabase/auth';
-
-const resourceMimeTypes: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.doc': 'application/msword',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.ppt': 'application/vnd.ms-powerpoint',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  '.txt': 'text/plain',
-};
+import { validateUploadedFile } from '@/lib/security/file-validation';
 
 function value(formData: FormData, key: string, maximum: number) {
   const result = String(formData.get(key) ?? '').trim();
@@ -84,11 +76,9 @@ export async function saveTeacherPublicResource(formData: FormData) {
   let fileName: string | undefined;
   let fileSize: number | undefined;
   if (file instanceof File && file.size > 0) {
-    if (file.size > 20 * 1024 * 1024) throw new Error('Learning resources must be 20 MB or smaller.');
-    const extension = `.${file.name.split('.').pop()?.toLowerCase() ?? ''}`;
-    mimeType = resourceMimeTypes[extension];
-    if (!mimeType || file.type !== mimeType) throw new Error('Upload a PDF, DOC, DOCX, PPT, PPTX or TXT file.');
-    fileName = file.name.replace(/[^\w.\-() ]/g, '_').slice(0, 180);
+    const validation = await validateUploadedFile(file, ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'text'], 20 * 1024 * 1024);
+    mimeType = file.type;
+    fileName = validation.safeName;
     fileSize = file.size;
     uploadedPath = `${profile.id}/${randomUUID()}/${fileName}`;
     const { error } = await supabase.storage.from('public-learning-resources').upload(uploadedPath, file, {

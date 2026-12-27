@@ -15,6 +15,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { data, error: signedUrlError } = await supabase.storage
     .from('public-learning-resources')
     .createSignedUrl(resource.storage_path, 120, { download: resource.file_name });
-  if (signedUrlError) throw new Error(`Could not create public learning resource download: ${signedUrlError.message}`);
+  if (signedUrlError) {
+    console.error('[public-resource-download]', { operation: 'signed-url', code: signedUrlError.name });
+    return Response.json({ error: 'The published learning resource could not be opened.' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+  }
   redirect(data.signedUrl);
 }

@@ -44,8 +44,8 @@ export default function FirstSuperAdminSignupForm({ setupOpen }: { setupOpen: bo
   }
 
   if (setupOpen === null) return <p role="alert" className="mt-7 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Secure account setup is not configured. Add the server-only Supabase service role key and one-time system setup secret, then apply the database migrations.</p>;
-  if (!setupOpen) return <div className="mt-7 space-y-4"><p className="rounded-xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">First-time setup is closed because a System Super Admin account already exists.</p><Link href="/login/super-admin" className="inline-flex rounded-xl bg-navy px-4 py-3 text-sm font-bold text-white">Go to Super Admin sign in</Link></div>;
-  if (created) return <div className="mt-7 space-y-4"><p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">System Super Admin account created. Sign in with the registered email and password.</p><Link href="/login/super-admin" className="inline-flex rounded-xl bg-navy px-4 py-3 text-sm font-bold text-white">Continue to sign in</Link></div>;
+  if (!setupOpen) return <div className="mt-7 space-y-4"><p className="rounded-xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">First-time setup is closed because a System Super Admin account already exists.</p><Link href="/access/super-admin/login" className="inline-flex rounded-xl bg-navy px-4 py-3 text-sm font-bold text-white">Go to Super Admin sign in</Link></div>;
+  if (created) return <div className="mt-7 space-y-4"><p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">System Super Admin account created. Sign in with the registered email and password.</p><Link href="/access/super-admin/login" className="inline-flex rounded-xl bg-navy px-4 py-3 text-sm font-bold text-white">Continue to sign in</Link></div>;
 
   return (
     <form onSubmit={(event) => void submit(event)} className="mt-7 space-y-4">
