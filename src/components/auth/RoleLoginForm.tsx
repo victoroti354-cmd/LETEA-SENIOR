@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import type { SchoolRole } from '@/lib/school-domain';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { supabaseConfigured } from '@/lib/supabase/config';
@@ -199,51 +199,13 @@ export default function RoleLoginForm({ role, portalName, recovery = false, serv
               {message && <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{message}</p>}
               {role !== 'student' && role !== 'parent'
                 ? <Link href="/login?recovery=1" className="block w-full text-center text-sm font-semibold text-navy underline underline-offset-2">Forgot password?</Link>
-                :                 <p className="text-center text-xs leading-5 text-slate-500">Lost your password? Ask Admissions or the System Super Admin to reset it to your admission number. You will create a new password at next sign-in.</p>}
+                : null}
             </form>
           )}
 
-          {!recovery && role && <AccountCreationLink role={role} />}
-
-          <div className="mt-7 flex gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <ShieldCheck size={19} className="mt-0.5 shrink-0 text-emerald-700" />
-            <p className="text-xs leading-5 text-slate-600">Your account role and access are verified from the protected school profile. Choosing this portal does not grant or change permissions.</p>
-          </div>
         </div>
       </section>
     </main>
-  );
-}
-
-function AccountCreationLink({ role }: { role: SchoolRole }) {
-  if (role === 'system_super_admin') return null;
-
-  const action = role === 'student'
-    ? {
-      href: '/admissions',
-      label: 'New to LETEA? Apply for admission',
-      detail: 'Student accounts are activated only after an authorised school record exists.',
-    }
-    : role === 'parent'
-      ? {
-        href: '/contact',
-        label: 'Need a guardian account? Request verification',
-        detail: 'Admissions must verify your identity and learner link before portal access.',
-      }
-      : {
-        href: '/contact',
-        label: 'Need a school account?',
-        detail: 'School accounts are created by a Super Admin or another authorized administrator.',
-      };
-
-  return (
-    <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center">
-      <p className="text-sm font-semibold text-slate-700">Need an account?</p>
-      <Link href={action.href} className="mt-1 inline-block text-sm font-bold text-navy underline underline-offset-2">
-        {action.label}
-      </Link>
-      <p className="mt-2 text-xs leading-5 text-slate-600">{action.detail}</p>
-    </div>
   );
 }
 
