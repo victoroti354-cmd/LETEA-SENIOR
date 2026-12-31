@@ -56,16 +56,22 @@ export async function POST(request: Request) {
       .digest('hex');
     const ipBucket = createHash('sha256').update(`ip\n${ipAddress}`).digest('hex');
     operation = 'consume_login_rate_limit';
-    const { data: identifierAllowed, error: identifierLimitError } = await admin.rpc('consume_school_login_attempt', {
-      attempt_bucket_key: identifierBucket,
-      attempt_limit: 12,
-      window_seconds: 900,
-    });
-    const { data: ipAllowed, error: ipLimitError } = await admin.rpc('consume_school_login_attempt', {
-      attempt_bucket_key: ipBucket,
-      attempt_limit: 80,
-      window_seconds: 900,
-    });
+    const [identifierLimit, ipLimit] = await Promise.all([
+      admin.rpc('consume_school_login_attempt', {
+        attempt_bucket_key: identifierBucket,
+        attempt_limit: 12,
+        window_seconds: 900,
+      }),
+      admin.rpc('consume_school_login_attempt', {
+        attempt_bucket_key: ipBucket,
+        attempt_limit: 80,
+        window_seconds: 900,
+      }),
+    ]);
+    const identifierAllowed = identifierLimit.data;
+    const identifierLimitError = identifierLimit.error;
+    const ipAllowed = ipLimit.data;
+    const ipLimitError = ipLimit.error;
     if (identifierLimitError || ipLimitError) {
       logLoginFailure(operation, 'rate_limit_rpc_failed', identifierLimitError ?? ipLimitError);
       return Response.json({ error: genericLoginError }, { status: 401, headers: { 'Cache-Control': 'no-store' } });

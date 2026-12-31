@@ -10,15 +10,16 @@ export const metadata = {
 
 export default async function ProtectedSystemAdminLayout({ children }: { children: ReactNode }) {
   const { profile, supabase } = await requireSchoolRole([...adminPortalRoles], '/access/super-admin/login');
-  const [{ count: unreadCount, error: notificationError }, { error: connectionError }] = await Promise.all([
-    supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('profile_id', profile.id).is('read_at', null),
-    supabase.from('profiles').select('id').eq('id', profile.id).maybeSingle(),
-  ]);
+  const { count: unreadCount, error: notificationError } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('profile_id', profile.id)
+    .is('read_at', null);
   return (
     <SystemAdminChrome
       fullName={profile.full_name || 'System Super Admin'}
       unreadCount={notificationError ? null : unreadCount ?? 0}
-      systemStatus={connectionError ? 'unavailable' : 'connected'}
+      systemStatus={notificationError ? 'unavailable' : 'connected'}
       role={profile.role}
     >
       {children}
