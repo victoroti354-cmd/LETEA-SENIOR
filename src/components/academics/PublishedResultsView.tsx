@@ -132,13 +132,14 @@ export default async function PublishedResultsView({
       : (reportMode === 'reports' ? examTypesForTerm.find(([value]) => value === 'mid_term')?.[0] : undefined)
         ?? examTypesForTerm[0]?.[0]
         ?? '';
-    const gradesForSelection = Array.from(new Set(reportMode === 'reports'
-      ? classes.filter((classRow) => classRow.academic_year_id === selectedYearId && classRow.grade_level)
-        .map((classRow) => classRow.grade_level!)
-      : availableCombinations
-        .filter((item) => item.yearId === selectedYearId && item.termId === selectedTermId && item.examType === selectedExamType)
-        .map((item) => item.grade)))
-      .sort((first, second) => first.localeCompare(second, undefined, { numeric: true }));
+    const configuredGrades = classes
+      .filter((classRow) => classRow.academic_year_id === selectedYearId)
+      .map((classRow) => classRow.grade_level)
+      .filter((grade): grade is string => !!grade && ['Grade 10', 'Grade 11', 'Grade 12'].includes(grade));
+    const gradesForSelection = Array.from(new Set([
+      ...configuredGrades,
+      ...['Grade 10', 'Grade 11', 'Grade 12'].filter(() => configuredGrades.length === 0),
+    ])).sort((first, second) => first.localeCompare(second, undefined, { numeric: true }));
     const selectedGrade = gradesForSelection.includes(reportSelection.grade ?? '')
       ? reportSelection.grade!
       : gradesForSelection[0] ?? '';
