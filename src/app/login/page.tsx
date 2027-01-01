@@ -76,9 +76,8 @@ export default async function PortalAccessPage({
           </header>
 
           <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center py-10 lg:py-14">
-            <p className="eyebrow text-amber-800">Secure portal access</p>
-            <h1 className="display-heading mt-3 text-4xl font-extrabold leading-tight text-navy sm:text-5xl">Choose your portal</h1>
-            <p className="mt-4 max-w-lg text-sm leading-7 text-slate-600">Select your role to open the sign-in page for your LETEA school workspace.</p>
+            <p className="eyebrow normal-case text-amber-800">Portal access</p>
+            <h1 className="display-heading mt-3 whitespace-nowrap text-2xl font-extrabold leading-tight text-navy sm:text-3xl lg:text-[2rem]">Welcome to Letea Senior School</h1>
 
             {notice && <p role="status" className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">{notice}</p>}
 
