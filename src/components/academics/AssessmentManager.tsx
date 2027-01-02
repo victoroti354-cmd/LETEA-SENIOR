@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireSchoolRole } from '@/lib/supabase/auth';
 import { loadActiveAcademicClasses } from '@/lib/supabase/academic-classes';
+import { sortAssessmentTermGroups } from '@/lib/assessment-order';
 import { assignAssessmentGradingScale, requestMarkAmendment, requestMarkVoid, setAssessmentMaximumScore, transitionAssessmentMarks } from '@/app/academics-admin/actions';
 import MarksEntryTools from './MarksEntryTools';
 import SaveMarksForm from './SaveMarksForm';
@@ -102,12 +103,7 @@ export default async function AssessmentManager({
     termExamGroups.push(examGroup);
     examGroupsByTerm.set(termId, termExamGroups);
   }
-  const termGroups = Array.from(examGroupsByTerm.entries()).sort(([firstTermId], [secondTermId]) => {
-    const firstTerm = termDetailsById.get(firstTermId);
-    const secondTerm = termDetailsById.get(secondTermId);
-    return (secondTerm?.starts_on ?? '').localeCompare(firstTerm?.starts_on ?? '')
-      || (secondTerm?.name ?? '').localeCompare(firstTerm?.name ?? '');
-  });
+  const termGroups = Array.from(examGroupsByTerm.entries());
   const visibleAssessmentIds = visibleAssessments.map((assessment) => assessment.id);
   const visibleExamIds = Array.from(new Set(visibleAssessments
     .map((assessment) => assessment.exam_id)
@@ -139,6 +135,11 @@ export default async function AssessmentManager({
     markProgressByAssessment.set(mark.assessment_id, progress);
   }
   const examStatusById = new Map((examStatusResult.data ?? []).map((exam) => [exam.id, exam]));
+  const sortedTermGroups = sortAssessmentTermGroups(
+    termGroups,
+    new Map(Array.from(examStatusById, ([id, exam]) => [id, exam.created_at])),
+    new Map(termRows.map((term) => [term.id, term.starts_on ?? ''])),
+  );
   const selectedAssessment = assessmentId ? assessments.find((assessment) => assessment.id === assessmentId) : undefined;
 
   if (examId) {
@@ -477,9 +478,9 @@ export default async function AssessmentManager({
         terms={termRows}
         initialGrade={gradeLevel}
       />}
-      {!termGroups.length ? <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No exams match the selected academic filters.</p> : (
+      {!sortedTermGroups.length ? <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No exams match the selected academic filters.</p> : (
         <div className="space-y-5">
-          {termGroups.map(([termId, termExamGroups]) => {
+          {sortedTermGroups.map(([termId, termExamGroups]) => {
             const term = termDetailsById.get(termId);
             const sortedTermExamGroups = [...termExamGroups].sort((firstGroup, secondGroup) => {
               const firstExam = firstGroup.subjectAssessments[0];

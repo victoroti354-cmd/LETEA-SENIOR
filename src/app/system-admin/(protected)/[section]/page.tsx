@@ -1,3 +1,6 @@
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import AccountAccessManager from '@/components/admin/AccountAccessManager';
 import SystemAdminActivityView from '@/components/admin/SystemAdminActivityView';
@@ -20,11 +23,11 @@ import WebsiteManagementWorkspace from '@/components/admin/WebsiteManagementWork
 import ProfileWorkspace from '@/components/profile/ProfileWorkspace';
 import SchoolAdministratorsManager from '@/components/admin/SchoolAdministratorsManager';
 import PrimaryEmailSettings from '@/components/admin/PrimaryEmailSettings';
+import SystemAdminConfiguration from '@/components/admin/SystemAdminConfiguration';
 
 type AcademicAdminRole = 'academics_admin' | 'system_super_admin';
 
 const tableMap: Record<string, LiveTableName> = {
-  configuration: 'departments',
   departments: 'departments',
   'academic-years': 'academic_years',
   terms: 'terms',
@@ -54,12 +57,14 @@ export default async function SystemAdminModulePage({
     status?: string | string[];
     new?: string | string[];
     notice?: string | string[];
+    return_to?: string | string[];
   }>;
 }) {
   const { section } = await params;
   const search = await searchParams;
   const { profile } = await requireSchoolRole([...adminPortalRoles], '/access/super-admin/login');
   const notice = Array.isArray(search.notice) ? search.notice[0] : search.notice;
+  const returnToConfiguration = (Array.isArray(search.return_to) ? search.return_to[0] : search.return_to) === 'configuration';
   if (section === 'school-administrators') {
     const { profile: owner } = await requireSchoolRole(['system_super_admin'], '/access/super-admin/login', true);
     return <SchoolAdministratorsManager currentProfileId={owner.id} />;
@@ -91,9 +96,10 @@ export default async function SystemAdminModulePage({
       contact: 'contact',
     };
     const mapped = websiteSectionMap[websiteSection];
-    if (mapped) return <WebsiteManagementWorkspace section={mapped} notice={notice} />;
+    if (mapped) return withConfigurationBack(<WebsiteManagementWorkspace section={mapped} notice={notice} />, returnToConfiguration);
   }
   if (section === 'settings') return <SystemAdminSettingsHub role={profile.role} />;
+  if (section === 'configuration') return <SystemAdminConfiguration />;
   if (section === 'announcements') {
     const { supabase } = await requireSchoolRole([...completeAdministratorRoles], '/access/super-admin/login');
     const { data, error } = await supabase.from('announcements')
@@ -101,7 +107,7 @@ export default async function SystemAdminModulePage({
       .order('created_at', { ascending: false })
       .limit(100);
     if (error) throw new Error(`Could not load school announcements: ${error.message}`);
-    return <AnnouncementsManager initialAnnouncements={(data ?? []) as AnnouncementRecord[]} />;
+    return withConfigurationBack(<AnnouncementsManager initialAnnouncements={(data ?? []) as AnnouncementRecord[]} />, returnToConfiguration);
   }
   const academicRole: AcademicAdminRole | null = completeAdministratorRoles.includes(profile.role)
     ? 'system_super_admin'
@@ -167,16 +173,16 @@ export default async function SystemAdminModulePage({
   }
   if (section === 'activity' || section === 'security') {
     await requireSchoolRole([...completeAdministratorRoles], '/access/super-admin/login');
-    return <SystemAdminActivityView />;
+    return withConfigurationBack(<SystemAdminActivityView />, returnToConfiguration);
   }
-  if (section === 'academic-years') return <AcademicYearManager role={requireAcademicRole(academicRole)} />;
+  if (section === 'academic-years') return withConfigurationBack(<AcademicYearManager role={requireAcademicRole(academicRole)} />, returnToConfiguration);
   if (section === 'offerings') {
     const role = requireAcademicRole(academicRole);
     const grade = Array.isArray(search.grade) ? search.grade[0] : search.grade;
     const year = Array.isArray(search.year) ? search.year[0] : search.year;
-    return <GradeSubjectOfferingManager gradeLevel={grade} academicYearId={year} role={role} />;
+    return withConfigurationBack(<GradeSubjectOfferingManager gradeLevel={grade} academicYearId={year} role={role} />, returnToConfiguration);
   }
-  if (section === 'subjects') return <SubjectManagement role={requireAcademicRole(academicRole)} />;
+  if (section === 'subjects') return withConfigurationBack(<SubjectManagement role={requireAcademicRole(academicRole)} />, returnToConfiguration);
   if (section === 'pathways' || section === 'grades' || section === 'teacher-allocations' || section === 'resources' || section === 'assignments') {
     const role = requireAcademicRole(academicRole);
     const grade = Array.isArray(search.grade) ? search.grade[0] : search.grade;
@@ -185,7 +191,7 @@ export default async function SystemAdminModulePage({
     const teacher = Array.isArray(search.teacher) ? search.teacher[0] : search.teacher;
     const status = Array.isArray(search.status) ? search.status[0] : search.status;
     const workspaceSection = section;
-    return <AcademicWorkspace
+    return withConfigurationBack(<AcademicWorkspace
       section={workspaceSection}
       gradeLevel={grade || (section === 'grades' ? 'All grades' : 'Grade 10')}
       role={role}
@@ -200,9 +206,9 @@ export default async function SystemAdminModulePage({
         status,
         q: Array.isArray(search.q) ? search.q[0] : search.q,
       }}
-    />;
+    />, returnToConfiguration);
   }
-  if (section === 'grading') return <GradingScaleManager role={requireAcademicRole(academicRole)} />;
+  if (section === 'grading') return withConfigurationBack(<GradingScaleManager role={requireAcademicRole(academicRole)} />, returnToConfiguration);
   if (section === 'analytics') {
     if (completeAdministratorRoles.includes(profile.role)) return <SystemAdminOverview />;
     return <AcademicWorkspace section="performance" gradeLevel="Grade 10" role={requireAcademicRole(academicRole)} />;
@@ -213,7 +219,20 @@ export default async function SystemAdminModulePage({
     return <LiveRecordsView role="system_super_admin" title={section.replaceAll('-', ' ')} table={table} backHref="/system-admin" />;
   }
   await requireSchoolRole([...completeAdministratorRoles], '/access/super-admin/login');
-  return <SystemAdminDiagnostics section={section} />;
+  return withConfigurationBack(<SystemAdminDiagnostics section={section} />, returnToConfiguration);
+}
+
+function withConfigurationBack(content: ReactNode, showBack: boolean) {
+  if (!showBack) return content;
+  return (
+    <div className="space-y-4">
+      <Link href="/system-admin/configuration" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-navy transition hover:border-amber-400">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to system configuration
+      </Link>
+      {content}
+    </div>
+  );
 }
 
 function requireAcademicRole(role: AcademicAdminRole | null): AcademicAdminRole {

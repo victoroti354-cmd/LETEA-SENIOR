@@ -9,6 +9,7 @@
     "lint": "eslint src middleware.ts next.config.ts tailwind.config.ts postcss.config.mjs eslint.config.mjs",
     "typecheck": "tsc --noEmit",
     "test:analysis": "node --experimental-strip-types --test src/lib/academic-performance.test.mjs src/lib/student-name-format.test.mjs",
+    "test:assessments": "node --experimental-strip-types --test src/lib/assessment-order.test.mjs",
     "test:security": "node --experimental-strip-types --test src/lib/security/client-ip.test.mjs src/lib/security/file-validation.test.mjs",
     "test:db": "supabase test db"
   },
