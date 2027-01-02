@@ -33,6 +33,7 @@ export default async function AcademicWorkspace({
   gradeLevel,
   role = 'academics_admin',
   assessmentId,
+  examId,
   academicYearId,
   assignmentFilters,
   reportSelection,
@@ -44,6 +45,7 @@ export default async function AcademicWorkspace({
   gradeLevel: string;
   role?: AcademicAdminRole;
   assessmentId?: string;
+  examId?: string;
   academicYearId?: string;
   teacherProfileId?: string;
   subjectId?: string;
@@ -53,7 +55,7 @@ export default async function AcademicWorkspace({
 }) {
   const grade = grades.includes(gradeLevel) ? gradeLevel : 'Grade 10';
   if (section === 'assessments') return <AssessmentManager role={role} gradeLevel={grade} filters={assignmentFilters} showCreationForm />;
-  if (section === 'marks') return <AssessmentManager role={role} gradeLevel={grade} assessmentId={assessmentId} filters={assignmentFilters} />;
+  if (section === 'marks') return <AssessmentManager role={role} gradeLevel={grade} assessmentId={assessmentId} examId={examId} filters={assignmentFilters} />;
   if (section === 'grading') return <GradingScaleManager role={role} />;
   if (section === 'results') return <PublishedResultsView audience={role} reportSelection={reportSelection} />;
   if (section === 'assessment-report') return <PublishedResultsView audience={role} reportSelection={reportSelection} />;

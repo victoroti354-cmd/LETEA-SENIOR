@@ -44,6 +44,7 @@ export default async function SystemAdminModulePage({
     term?: string | string[];
     subject?: string | string[];
     assessment_id?: string | string[];
+    exam_id?: string | string[];
     class_id?: string | string[];
     student?: string | string[];
     exam_type?: string | string[];
@@ -137,7 +138,8 @@ export default async function SystemAdminModulePage({
     const role = requireAcademicRole(academicRole);
     const grade = Array.isArray(search.grade) ? search.grade[0] : search.grade;
     const assessmentId = Array.isArray(search.assessment_id) ? search.assessment_id[0] : search.assessment_id;
-    return <AcademicWorkspace section={section} gradeLevel={grade || 'Grade 10'} role={role} assessmentId={assessmentId} />;
+    const examId = Array.isArray(search.exam_id) ? search.exam_id[0] : search.exam_id;
+    return <AcademicWorkspace section={section} gradeLevel={grade || 'Grade 10'} role={role} assessmentId={assessmentId} examId={examId} />;
   }
   if (section === 'reports') {
     const role = requireAcademicRole(academicRole);

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { fetchAllPages, fetchRowsForBatches } from '@/lib/supabase/pagination';
 import {
   configuredBandForPercent,
   lowerPerformanceBandLabels,
@@ -37,19 +38,25 @@ type AssessmentRow = {
   assessed_on: string;
 };
 type MarkRow = {
-  id: string;
   assessment_id: string;
   student_id: string;
   score: number;
-  workflow_status: string;
   grade_label: string | null;
   grade_points: number | null;
-  published_at: string | null;
 };
 type RosterRow = {
   assessment_id: string;
   student_id: string;
   result_status?: 'pending' | 'assessed' | 'absent' | 'exempt';
+};
+type StudentRow = {
+  id: string;
+  admission_number: string;
+  first_name: string;
+  middle_name: string | null;
+  last_name: string;
+  class_id: string | null;
+  status: string;
 };
 type AnalysisRecord = {
   mark: MarkRow;
@@ -98,10 +105,11 @@ export default async function AcademicPerformanceAnalysisView({
   const isStudent = role === 'student';
   let ownStudentId = '';
   let ownStudentName = '';
+  let ownStudentRows: StudentRow[] = [];
 
   if (isStudent) {
     const selfResult = await supabase.from('students')
-      .select('id,first_name,last_name')
+      .select('id,admission_number,first_name,middle_name,last_name,class_id,status')
       .eq('profile_id', user.id)
       .maybeSingle();
     if (selfResult.error) throw new Error(`Could not load the signed-in learner record: ${selfResult.error.message}`);
@@ -110,6 +118,7 @@ export default async function AcademicPerformanceAnalysisView({
     }
     ownStudentId = selfResult.data.id;
     ownStudentName = `${selfResult.data.first_name} ${selfResult.data.last_name}`;
+    ownStudentRows = [selfResult.data];
   }
 
   const [yearsResult, termsResult, subjectsResult] = await Promise.all([
@@ -125,7 +134,7 @@ export default async function AcademicPerformanceAnalysisView({
   if (isStudent) {
     for (let offset = 0; ; offset += 1000) {
       const { data, error } = await supabase.from('examination_marks')
-        .select('id,assessment_id,student_id,score,workflow_status,grade_label,grade_points,published_at')
+        .select('assessment_id,student_id,score,grade_label,grade_points')
         .eq('student_id', ownStudentId)
         .eq('workflow_status', 'published')
         .order('published_at', { ascending: false })
@@ -136,13 +145,11 @@ export default async function AcademicPerformanceAnalysisView({
     }
   }
 
-  const publishedMarkRows: MarkRow[] = [];
-  if (isStudent) {
-    publishedMarkRows.push(...seedMarks);
-  } else {
+  const publishedMarkRows: MarkRow[] = isStudent ? seedMarks : [];
+  if (!isStudent) {
     for (let offset = 0; ; offset += 1000) {
       const { data, error } = await supabase.from('examination_marks')
-        .select('id,assessment_id,student_id,score,workflow_status,grade_label,grade_points,published_at')
+        .select('assessment_id,student_id,score,grade_label,grade_points')
         .eq('workflow_status', 'published')
         .order('published_at', { ascending: false })
         .range(offset, offset + 999);
@@ -152,39 +159,35 @@ export default async function AcademicPerformanceAnalysisView({
     }
   }
 
-  const assessmentRows: AssessmentRow[] = [];
-  if (isStudent) {
-    const assessmentIds = unique(seedMarks.map((mark) => mark.assessment_id));
-    for (let offset = 0; offset < assessmentIds.length; offset += 100) {
-      const batch = assessmentIds.slice(offset, offset + 100);
+  const assessmentIds = unique(publishedMarkRows.map((mark) => mark.assessment_id));
+  const assessmentRows = await fetchRowsForBatches(
+    assessmentIds,
+    async (batch) => {
       const { data, error } = await supabase.from('assessments')
         .select('id,name,class_id,subject_id,term_id,exam_id,examination_kind,workflow_status,max_score,grading_scale_id,assessed_on')
         .in('id', batch);
-      if (error) throw new Error(`Could not load your assessment details: ${error.message}`);
-      assessmentRows.push(...(data ?? []) as AssessmentRow[]);
-    }
-  } else {
-    const assessmentIds = unique(publishedMarkRows.map((mark) => mark.assessment_id));
-    for (let offset = 0; offset < assessmentIds.length; offset += 100) {
-      const batch = assessmentIds.slice(offset, offset + 100);
-      const { data, error } = await supabase.from('assessments')
-        .select('id,name,class_id,subject_id,term_id,exam_id,examination_kind,workflow_status,max_score,grading_scale_id,assessed_on')
-        .in('id', batch);
-      if (error) throw new Error(`Could not load authorized assessment records: ${error.message}`);
-      assessmentRows.push(...(data ?? []) as AssessmentRow[]);
-    }
-  }
+      if (error) {
+        throw new Error(isStudent
+          ? `Could not load your assessment details: ${error.message}`
+          : `Could not load authorized assessment records: ${error.message}`);
+      }
+      return (data ?? []) as AssessmentRow[];
+    },
+    { batchSize: 100, concurrency: 4 },
+  );
 
   const examIds = unique(assessmentRows.map((assessment) => assessment.exam_id).filter((id): id is string => !!id));
-  const examRows = [];
-  for (let offset = 0; offset < examIds.length; offset += 100) {
-    const batch = examIds.slice(offset, offset + 100);
-    const { data, error } = await supabase.from('academic_exams')
-      .select('id,name,academic_year_id,grade_level,term_id,examination_kind,workflow_status,published_at')
-      .in('id', batch);
-    if (error) throw new Error(`Could not load examination details: ${error.message}`);
-    examRows.push(...(data ?? []));
-  }
+  const examRows = await fetchRowsForBatches(
+    examIds,
+    async (batch) => {
+      const { data, error } = await supabase.from('academic_exams')
+        .select('id,name,academic_year_id,grade_level,term_id,examination_kind,workflow_status,published_at')
+        .in('id', batch);
+      if (error) throw new Error(`Could not load examination details: ${error.message}`);
+      return data ?? [];
+    },
+    { batchSize: 100, concurrency: 4 },
+  );
   const examsById = new Map(examRows.map((exam) => [exam.id, exam]));
 
   const assessmentsWithPublishedMarks = new Set(publishedMarkRows.map((mark) => mark.assessment_id));
@@ -223,40 +226,40 @@ export default async function AcademicPerformanceAnalysisView({
   }
 
   const classIds = unique(publishedAssessments.map((assessment) => assessment.class_id));
-  const classes: Array<{ id: string; name: string; stream: string | null; grade_level: string | null; academic_year_id: string }> = [];
-  for (let offset = 0; offset < classIds.length; offset += 100) {
-    const batch = classIds.slice(offset, offset + 100);
-    const { data, error } = await supabase.from('classes')
-      .select('id,name,stream,grade_level,academic_year_id')
-      .in('id', batch);
-    if (error) throw new Error(`Could not load authorized grade and stream details: ${error.message}`);
-    classes.push(...(data ?? []));
-  }
+  const assessmentScaleIds = unique(publishedAssessments
+    .map((assessment) => assessment.grading_scale_id)
+    .filter((id): id is string => !!id));
+  const [classes, gradingLevels] = await Promise.all([
+    fetchRowsForBatches(
+      classIds,
+      async (batch) => {
+        const { data, error } = await supabase.from('classes')
+          .select('id,name,stream,grade_level,academic_year_id')
+          .in('id', batch);
+        if (error) throw new Error(`Could not load authorized grade and stream details: ${error.message}`);
+        return data ?? [];
+      },
+      { batchSize: 100, concurrency: 4 },
+    ),
+    fetchRowsForBatches(
+      assessmentScaleIds,
+      async (batch) => {
+        const { data, error } = await supabase.from('assessment_grading_scale_levels')
+          .select('grading_scale_id,label,min_percent,max_percent,sort_order')
+          .in('grading_scale_id', batch)
+          .order('sort_order');
+        if (error) throw new Error(`Could not load configured grading bands: ${error.message}`);
+        return data ?? [];
+      },
+      { batchSize: 100, concurrency: 4 },
+    ),
+  ]);
   const classesById = new Map(classes.map((classRow) => [classRow.id, classRow]));
   const termsById = new Map((termsResult.data ?? []).map((term) => [term.id, term]));
   const yearsById = new Map((yearsResult.data ?? []).map((year) => [year.id, year]));
   const subjectsById = new Map((subjectsResult.data ?? []).map((subject) => [subject.id, subject]));
   const assessmentsById = new Map(publishedAssessments.map((assessment) => [assessment.id, assessment]));
 
-  const assessmentScaleIds = unique(publishedAssessments
-    .map((assessment) => assessment.grading_scale_id)
-    .filter((id): id is string => !!id));
-  const gradingLevels: Array<{
-    grading_scale_id: string;
-    label: string;
-    min_percent: number;
-    max_percent: number;
-    sort_order: number;
-  }> = [];
-  for (let offset = 0; offset < assessmentScaleIds.length; offset += 100) {
-    const batch = assessmentScaleIds.slice(offset, offset + 100);
-    const { data, error } = await supabase.from('assessment_grading_scale_levels')
-      .select('grading_scale_id,label,min_percent,max_percent,sort_order')
-      .in('grading_scale_id', batch)
-      .order('sort_order');
-    if (error) throw new Error(`Could not load configured grading bands: ${error.message}`);
-    gradingLevels.push(...(data ?? []));
-  }
   const levelsByScale = new Map<string, Array<{ label: string; minPercent: number; maxPercent: number; sortOrder: number }>>();
   for (const level of gradingLevels) {
     const levels = levelsByScale.get(level.grading_scale_id) ?? [];
@@ -269,20 +272,23 @@ export default async function AcademicPerformanceAnalysisView({
     levelsByScale.set(level.grading_scale_id, levels);
   }
 
-  const relevantStudentIds = unique([
-    ownStudentId,
+  const relevantStudentIds = isStudent ? [] : unique([
     ...publishedMarkRows.map((mark) => mark.student_id),
     ...rosterRows.map((row) => row.student_id),
-  ].filter(Boolean));
-  const studentRows = [];
-  for (let offset = 0; offset < relevantStudentIds.length; offset += 200) {
-    const batch = relevantStudentIds.slice(offset, offset + 200);
-    const { data, error } = await supabase.from('students')
-      .select('id,admission_number,first_name,middle_name,last_name,class_id,status')
-      .in('id', batch);
-    if (error) throw new Error(`Could not load authorized learner details: ${error.message}`);
-    studentRows.push(...(data ?? []));
-  }
+  ]);
+  const studentRows: StudentRow[] = isStudent
+    ? ownStudentRows
+    : await fetchRowsForBatches(
+      relevantStudentIds,
+      async (batch) => {
+        const { data, error } = await supabase.from('students')
+          .select('id,admission_number,first_name,middle_name,last_name,class_id,status')
+          .in('id', batch);
+        if (error) throw new Error(`Could not load authorized learner details: ${error.message}`);
+        return data ?? [];
+      },
+      { batchSize: 200, concurrency: 4 },
+    );
   const studentsById = new Map(studentRows.map((student) => [student.id, student]));
 
   const allRecords: AnalysisRecord[] = [];
@@ -317,22 +323,21 @@ export default async function AcademicPerformanceAnalysisView({
     });
   }
 
-  const activePopulation: Array<{ id: string; class_id: string | null }> = [];
-  if (!isStudent && classIds.length) {
-    for (let batchStart = 0; batchStart < classIds.length; batchStart += 100) {
-      const batch = classIds.slice(batchStart, batchStart + 100);
-      for (let offset = 0; ; offset += 1000) {
-        const { data, error } = await supabase.from('students')
+  const activePopulation: Array<{ id: string; class_id: string | null }> = !isStudent && classIds.length
+    ? await fetchRowsForBatches(
+      classIds,
+      (batch) => fetchAllPages(
+        (from, to) => supabase.from('students')
           .select('id,class_id')
           .eq('status', 'active')
           .in('class_id', batch)
-          .range(offset, offset + 999);
-        if (error) throw new Error(`Could not load registered learner counts: ${error.message}`);
-        activePopulation.push(...(data ?? []));
-        if ((data?.length ?? 0) < 1000) break;
-      }
-    }
-  }
+          .order('id', { ascending: true })
+          .range(from, to),
+        { pageSize: 1000, errorMessage: 'Could not load registered learner counts' },
+      ),
+      { batchSize: 100, concurrency: 4 },
+    )
+    : [];
 
   const publishedYearIds = new Set(allRecords.map((record) => record.yearId).filter(Boolean));
   const latestYear = (yearsResult.data ?? [])

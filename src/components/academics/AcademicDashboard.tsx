@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { fetchAllPages, fetchRowsForBatches, sumExactCountsForBatches } from '@/lib/supabase/pagination';
 
 const supportedGrades = ['Grade 10', 'Grade 11', 'Grade 12'];
 
@@ -39,37 +40,53 @@ export default async function AcademicDashboard({
   const classRows = classes ?? [];
   const classIds = classRows.map((classRow) => classRow.id);
 
-  const [studentsResult, assessmentsResult, subjectAssignmentsResult] = classIds.length
+  const [studentsResult, assessmentsResult, gradeAssessmentIds] = classIds.length
     ? await Promise.all([
         supabase.from('students').select('id', { count: 'exact', head: true }).in('class_id', classIds),
         supabase.from('assessments').select('id,class_id,name,subject_id,max_score,workflow_status,assessed_on').in('class_id', classIds).order('assessed_on', { ascending: false }).limit(200),
-        supabase.from('class_subjects').select('id', { count: 'exact', head: true }).in('class_id', classIds),
+        fetchAllPages(
+          (from, to) => supabase.from('assessments').select('id').in('class_id', classIds)
+            .order('assessed_on', { ascending: false }).order('id', { ascending: true }).range(from, to),
+          { pageSize: 1000, errorMessage: `Could not load ${grade} assessment IDs` },
+        ),
       ])
     : [
         { count: 0, error: null },
         { data: [], error: null },
-        { count: 0, error: null },
+        [] as Array<{ id: string }>,
       ];
 
   for (const [label, result] of [
     ['students', studentsResult],
     ['assessments', assessmentsResult],
-    ['subject allocations', subjectAssignmentsResult],
   ] as const) {
     if (result.error) throw new Error(`Could not load ${grade} ${label}: ${result.error.message}`);
   }
 
   const assessmentRows = assessmentsResult.data ?? [];
-  const assessmentIds = assessmentRows.map((assessment) => assessment.id);
-  const marksResult = assessmentIds.length
-    ? await supabase.from('examination_marks')
-        .select('assessment_id,score,workflow_status,grade_label,grade_points')
-        .in('assessment_id', assessmentIds)
-    : { data: [], error: null };
-  if (marksResult.error) throw new Error(`Could not load ${grade} assessment progress: ${marksResult.error.message}`);
-
-  const marks = marksResult.data ?? [];
-  const pendingMarks = marks.filter((mark) => mark.workflow_status === 'submitted' || mark.workflow_status === 'under_review').length;
+  const pendingMarks = await sumExactCountsForBatches(
+    gradeAssessmentIds.map((assessment) => assessment.id),
+    (assessmentIds) => supabase.from('examination_marks')
+      .select('id', { count: 'exact', head: true })
+      .in('assessment_id', assessmentIds)
+      .in('workflow_status', ['submitted', 'under_review']),
+    { batchSize: 100, concurrency: 4, errorMessage: `Could not count ${grade} marks pending review` },
+  );
+  const marks = assessmentRows.length
+    ? await fetchRowsForBatches(
+      assessmentRows.map((assessment) => assessment.id),
+      (assessmentIds) => fetchAllPages(
+        (from, to) => supabase.from('examination_marks')
+          .select('assessment_id,score,workflow_status,grade_label,grade_points')
+          .in('assessment_id', assessmentIds)
+          .order('assessment_id', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+        { pageSize: 1000, errorMessage: `Could not load ${grade} assessment progress` },
+      ),
+      { batchSize: 100, concurrency: 4 },
+    )
+    : [];
   const publishedMarks = marks.filter((mark) => mark.workflow_status === 'published');
   const publishedAssessmentIds = new Set(publishedMarks.map((mark) => mark.assessment_id));
   const subjectIds = Array.from(new Set(assessmentRows.map((assessment) => assessment.subject_id)));
@@ -109,7 +126,7 @@ export default async function AcademicDashboard({
         {[
           ['Classes and streams', classRows.length],
           ['Enrolled students', studentsResult.count ?? 0],
-          ['Assessments', assessmentRows.length],
+          ['Assessments', gradeAssessmentIds.length],
           ['Marks pending review', pendingMarks],
         ].map(([label, value]) => (
           <article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

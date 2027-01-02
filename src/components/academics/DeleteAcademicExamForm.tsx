@@ -29,7 +29,7 @@ export default function DeleteAcademicExamForm({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-50 disabled:opacity-50"
+          className="whitespace-nowrap rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-50 disabled:opacity-50"
         >
           {pending ? 'Deleting…' : 'Delete unused exam'}
         </button>

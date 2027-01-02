@@ -21,7 +21,7 @@ export default async function TeacherModulePage({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ grade?: string | string[]; year?: string | string[]; term?: string | string[]; exam_type?: string | string[]; subject?: string | string[]; class_id?: string | string[]; status?: string | string[]; q?: string | string[]; student_id?: string | string[]; assessment_id?: string | string[]; notice?: string | string[] }>;
+  searchParams: Promise<{ grade?: string | string[]; year?: string | string[]; term?: string | string[]; exam_type?: string | string[]; subject?: string | string[]; class_id?: string | string[]; status?: string | string[]; q?: string | string[]; student_id?: string | string[]; assessment_id?: string | string[]; exam_id?: string | string[]; notice?: string | string[] }>;
 }) {
   const { section } = await params;
   if (!supabaseConfigured) return <PortalConfigurationNotice portal="Teacher" />;
@@ -30,6 +30,7 @@ export default async function TeacherModulePage({
   const gradeParam = Array.isArray(search.grade) ? search.grade[0] : search.grade;
   const grade = ['Grade 10', 'Grade 11', 'Grade 12'].includes(gradeParam || '') ? gradeParam! : 'Grade 10';
   const assessmentId = Array.isArray(search.assessment_id) ? search.assessment_id[0] : search.assessment_id;
+  const examId = Array.isArray(search.exam_id) ? search.exam_id[0] : search.exam_id;
   const filters = {
     year: Array.isArray(search.year) ? search.year[0] : search.year,
     term: Array.isArray(search.term) ? search.term[0] : search.term,
@@ -41,7 +42,7 @@ export default async function TeacherModulePage({
     studentId: Array.isArray(search.student_id) ? search.student_id[0] : search.student_id,
     assessmentId: Array.isArray(search.assessment_id) ? search.assessment_id[0] : search.assessment_id,
   };
-  if (section === 'marks' || section === 'assessments') return <AssessmentManager role="teacher" gradeLevel={grade} assessmentId={assessmentId} filters={filters} />;
+  if (section === 'marks' || section === 'assessments') return <AssessmentManager role="teacher" gradeLevel={grade} assessmentId={assessmentId} examId={examId} filters={filters} />;
   if (section === 'progress') return <PublishedResultsView
     audience="teacher"
     gradeLevel={grade}

@@ -53,6 +53,17 @@ export function mean(values: number[]): number | null {
   return values.reduce((total, value) => total + value, 0) / values.length;
 }
 
+export function groupRowsBy<T, K>(rows: Iterable<T>, keyFor: (row: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const row of rows) {
+    const key = keyFor(row);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return groups;
+}
+
 export type MeritListStudent = {
   studentId: string;
   streamId: string | null;

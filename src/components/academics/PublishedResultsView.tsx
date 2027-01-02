@@ -1,4 +1,5 @@
 import { requireSchoolRole } from '@/lib/supabase/auth';
+import { fetchRowsForBatches } from '@/lib/supabase/pagination';
 import { headers } from 'next/headers';
 import Image from 'next/image';
 import QRCode from 'qrcode';
@@ -6,6 +7,7 @@ import { createAssessmentReportToken, getAssessmentReportVerificationCode } from
 import {
   comparableConfiguredBands,
   configuredBandForPercent,
+  groupRowsBy,
   mean,
   normalizePercent,
   reportSubjectCategory,
@@ -85,15 +87,18 @@ export default async function PublishedResultsView({
       for (const mark of data ?? []) publishedAssessmentIds.add(mark.assessment_id);
       if ((data?.length ?? 0) < 1000) break;
     }
-    const assessmentsWithPublishedMarks = [];
     const publishedIds = Array.from(publishedAssessmentIds);
-    for (let offset = 0; offset < publishedIds.length; offset += 100) {
-      const { data, error } = await supabase.from('assessments')
-        .select('id,class_id,term_id,subject_id,examination_kind')
-        .in('id', publishedIds.slice(offset, offset + 100));
-      if (error) throw new Error(`Could not load report assessment details: ${error.message}`);
-      assessmentsWithPublishedMarks.push(...(data ?? []));
-    }
+    const assessmentsWithPublishedMarks = await fetchRowsForBatches(
+      publishedIds,
+      async (batch) => {
+        const { data, error } = await supabase.from('assessments')
+          .select('id,class_id,term_id,subject_id,examination_kind')
+          .in('id', batch);
+        if (error) throw new Error(`Could not load report assessment details: ${error.message}`);
+        return data ?? [];
+      },
+      { batchSize: 100, concurrency: 4 },
+    );
     const classesById = new Map(classes.map((classRow) => [classRow.id, classRow]));
     const termsById = new Map(terms.map((term) => [term.id, term]));
     const availableCombinations = Array.from(new Map(assessmentsWithPublishedMarks.flatMap((assessment) => {
@@ -326,16 +331,17 @@ export default async function PublishedResultsView({
     }
 
     const orderedProgressAssessmentIds = Array.from(publishedAssessmentIds);
-    const progressAssessmentBatches = await Promise.all(
-      Array.from({ length: Math.ceil(orderedProgressAssessmentIds.length / 100) }, async (_, batchIndex) => {
+    const progressAssessments = await fetchRowsForBatches(
+      orderedProgressAssessmentIds,
+      async (batch) => {
         const { data, error } = await supabase.from('assessments')
           .select('id,term_id,examination_kind')
-          .in('id', orderedProgressAssessmentIds.slice(batchIndex * 100, (batchIndex + 1) * 100));
+          .in('id', batch);
         if (error) throw new Error(`Could not load progress exam details: ${error.message}`);
         return data ?? [];
-      }),
+      },
+      { batchSize: 100, concurrency: 4 },
     );
-    const progressAssessments = progressAssessmentBatches.flat();
 
     const progressTermIds = Array.from(new Set(progressAssessments.map((assessment) => assessment.term_id)));
     const progressTermsResult = progressTermIds.length
@@ -456,11 +462,17 @@ export default async function PublishedResultsView({
     return <EmptyResults />;
   }
 
-  const { data: assessments, error: assessmentsError } = await supabase.from('assessments')
-    .select('id,name,class_id,subject_id,term_id,exam_id,examination_kind,max_score,assessed_on,grading_scale_id')
-    .in('id', assessmentIds);
-  if (assessmentsError) throw new Error(`Could not load published assessment details: ${assessmentsError.message}`);
-  const assessmentRows = assessments ?? [];
+  const assessmentRows = await fetchRowsForBatches(
+    assessmentIds,
+    async (batch) => {
+      const { data, error } = await supabase.from('assessments')
+        .select('id,name,class_id,subject_id,term_id,exam_id,examination_kind,max_score,assessed_on,grading_scale_id')
+        .in('id', batch);
+      if (error) throw new Error(`Could not load published assessment details: ${error.message}`);
+      return data ?? [];
+    },
+    { batchSize: 100, concurrency: 4 },
+  );
   const analysisSubjectIds = reportFilterData?.mode === 'analysis'
     ? reportFilterData.subjects.map((subject) => subject.id)
     : [];
@@ -474,7 +486,11 @@ export default async function PublishedResultsView({
   const [subjectsResult, classesResult, termsResult] = await Promise.all([
     subjectIds.length ? supabase.from('subjects').select('id,name,code,category').in('id', subjectIds) : Promise.resolve({ data: [], error: null }),
     classIds.length ? supabase.from('classes').select('id,name,stream,grade_level,academic_year_id').in('id', classIds) : Promise.resolve({ data: [], error: null }),
-    termIds.length ? supabase.from('terms').select('id,name,academic_year_id,starts_on').in('id', termIds) : Promise.resolve({ data: [], error: null }),
+    reportFilterData
+      ? Promise.resolve({ data: reportFilterData.terms, error: null })
+      : termIds.length
+        ? supabase.from('terms').select('id,name,academic_year_id,starts_on').in('id', termIds)
+        : Promise.resolve({ data: [], error: null }),
   ]);
   if (subjectsResult.error) throw new Error(`Could not load subjects: ${subjectsResult.error.message}`);
   if (classesResult.error) throw new Error(`Could not load classes: ${classesResult.error.message}`);
@@ -503,7 +519,9 @@ export default async function PublishedResultsView({
   }
 
   const [yearsResult, enrollmentResult] = await Promise.all([
-    supabase.from('academic_years').select('id,name,is_current'),
+    reportFilterData
+      ? Promise.resolve({ data: reportFilterData.years, error: null })
+      : supabase.from('academic_years').select('id,name,is_current'),
     supabase.from('student_enrollment_history')
       .select('student_id,academic_year_id,pathway_id,status,created_at')
       .in('student_id', studentIds)
@@ -582,6 +600,7 @@ export default async function PublishedResultsView({
     }
   }
   const resultSlips = Array.from(resultSlipsById.values());
+  const resultSlipsByExam = groupRowsBy(resultSlips, (resultSlip) => resultSlip.examKey);
   const progressExamGroups = progressFilterData
     ? Array.from(new Map(resultSlips.map((resultSlip) => [resultSlip.examKey, {
         key: resultSlip.examKey,
@@ -590,7 +609,7 @@ export default async function PublishedResultsView({
         termId: resultSlip.termId,
         academicYearId: resultSlip.academicYearId,
       }])).values()).map((group) => {
-        const groupSlips = resultSlips.filter((resultSlip) => resultSlip.examKey === group.key);
+        const groupSlips = resultSlipsByExam.get(group.key) ?? [];
         const latestPublication = groupSlips.flatMap((resultSlip) =>
           resultSlip.marks.map((mark) => mark.published_at).filter((value): value is string => !!value))
           .sort().at(-1);

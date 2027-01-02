@@ -17,12 +17,14 @@ export default async function AssessmentManager({
   role,
   gradeLevel,
   assessmentId,
+  examId,
   showCreationForm = false,
   filters = {},
 }: {
   role: PortalRole;
   gradeLevel: string;
   assessmentId?: string;
+  examId?: string;
   showCreationForm?: boolean;
   filters?: AssessmentFilters;
 }) {
@@ -78,7 +80,9 @@ export default async function AssessmentManager({
   const classById = new Map(classRows.map((classRow) => [classRow.id, classRow]));
   const subjectById = new Map((subjectResult.data ?? []).map((subject) => [subject.id, subject.name]));
   const termById = new Map(termRows.map((term) => [term.id, term.name]));
+  const termDetailsById = new Map(termRows.map((term) => [term.id, term]));
   const visibleAssessments = assessments.filter((assessment) => {
+    if (examId) return assessment.exam_id === examId;
     const term = termRows.find((termRow) => termRow.id === assessment.term_id);
     return (!selectedYearId || term?.academic_year_id === selectedYearId)
       && (!selectedTermId || assessment.term_id === selectedTermId)
@@ -91,10 +95,24 @@ export default async function AssessmentManager({
     groupedAssessments.set(groupId, [...(groupedAssessments.get(groupId) ?? []), assessment]);
   }
   const examGroups = Array.from(groupedAssessments.entries()).map(([id, subjectAssessments]) => ({ id, subjectAssessments }));
+  const examGroupsByTerm = new Map<string, typeof examGroups>();
+  for (const examGroup of examGroups) {
+    const termId = examGroup.subjectAssessments[0].term_id;
+    const termExamGroups = examGroupsByTerm.get(termId) ?? [];
+    termExamGroups.push(examGroup);
+    examGroupsByTerm.set(termId, termExamGroups);
+  }
+  const termGroups = Array.from(examGroupsByTerm.entries()).sort(([firstTermId], [secondTermId]) => {
+    const firstTerm = termDetailsById.get(firstTermId);
+    const secondTerm = termDetailsById.get(secondTermId);
+    return (secondTerm?.starts_on ?? '').localeCompare(firstTerm?.starts_on ?? '')
+      || (secondTerm?.name ?? '').localeCompare(firstTerm?.name ?? '');
+  });
   const visibleAssessmentIds = visibleAssessments.map((assessment) => assessment.id);
   const visibleExamIds = Array.from(new Set(visibleAssessments
     .map((assessment) => assessment.exam_id)
-    .filter((id): id is string => !!id)));
+    .filter((id): id is string => !!id)
+    .concat(examId ? [examId] : [])));
   const [rosterProgressResult, markProgressResult, examStatusResult] = await Promise.all([
     visibleAssessmentIds.length
       ? supabase.from('assessment_student_roster').select('assessment_id,student_id').in('assessment_id', visibleAssessmentIds)
@@ -103,7 +121,7 @@ export default async function AssessmentManager({
       ? supabase.from('examination_marks').select('assessment_id,workflow_status').in('assessment_id', visibleAssessmentIds)
       : Promise.resolve({ data: [], error: null }),
     visibleExamIds.length
-      ? supabase.from('academic_exams').select('id,workflow_status').in('id', visibleExamIds)
+      ? supabase.from('academic_exams').select('id,name,workflow_status,created_at').in('id', visibleExamIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (rosterProgressResult.error) throw new Error(`Could not load marksheet enrollment progress: ${rosterProgressResult.error.message}`);
@@ -113,8 +131,67 @@ export default async function AssessmentManager({
   (rosterProgressResult.data ?? []).forEach((row) => {
     rosterProgressCounts.set(row.assessment_id, (rosterProgressCounts.get(row.assessment_id) ?? 0) + 1);
   });
-  const examStatusById = new Map((examStatusResult.data ?? []).map((exam) => [exam.id, exam.workflow_status]));
+  const markProgressByAssessment = new Map<string, { entered: number; approved: number }>();
+  for (const mark of markProgressResult.data ?? []) {
+    const progress = markProgressByAssessment.get(mark.assessment_id) ?? { entered: 0, approved: 0 };
+    if (mark.workflow_status !== 'voided') progress.entered += 1;
+    if (mark.workflow_status === 'approved' || mark.workflow_status === 'published') progress.approved += 1;
+    markProgressByAssessment.set(mark.assessment_id, progress);
+  }
+  const examStatusById = new Map((examStatusResult.data ?? []).map((exam) => [exam.id, exam]));
   const selectedAssessment = assessmentId ? assessments.find((assessment) => assessment.id === assessmentId) : undefined;
+
+  if (examId) {
+    const exam = examStatusById.get(examId);
+    if (!exam || !visibleAssessments.length) {
+      return <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">That examination is unavailable for {gradeLevel}. Select an exam from the list.</p>;
+    }
+
+    const examTerm = termDetailsById.get(visibleAssessments[0].term_id);
+    const sortedExamAssessments = [...visibleAssessments].sort((first, second) =>
+      (subjectById.get(first.subject_id) ?? '').localeCompare(subjectById.get(second.subject_id) ?? '')
+      || (classById.get(first.class_id)?.name ?? '').localeCompare(classById.get(second.class_id)?.name ?? ''));
+
+    return <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-amber-800">{gradeLevel} · {yearNames.get(examTerm?.academic_year_id ?? '') ?? 'Academic year'} · {examTerm?.name ?? 'Term'}</p>
+          <h1 className="mt-1 text-2xl font-extrabold text-slate-900">{exam.name}</h1>
+          <p className="mt-1 text-sm capitalize text-slate-600">{visibleAssessments[0].examination_kind.replaceAll('_', ' ')} · {visibleAssessments.length} subject sheets · {exam.workflow_status}</p>
+        </div>
+        <Link
+          href={`${portalBase}/assessments?grade=${encodeURIComponent(gradeLevel)}&year=${encodeURIComponent(examTerm?.academic_year_id ?? '')}`}
+          className="text-sm font-bold text-navy underline"
+        >
+          Back to exams
+        </Link>
+      </header>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 className="font-bold text-slate-900">Subjects in this exam</h2>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {sortedExamAssessments.map((assessment) => {
+            const rosterCount = rosterProgressCounts.get(assessment.id) ?? 0;
+            const progress = markProgressByAssessment.get(assessment.id) ?? { entered: 0, approved: 0 };
+            const actionLabel = assessment.workflow_status === 'published'
+              ? 'View published marks'
+              : assessment.max_score_configured
+                ? 'Enter marks'
+                : canSetAssessmentMaximum ? 'Set maximum' : 'View marksheet';
+            return <li key={assessment.id} className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div>
+                <h3 className="font-bold text-slate-900">{subjectById.get(assessment.subject_id) ?? 'Subject'}</h3>
+                <p className="mt-1 text-xs text-slate-600">{classById.get(assessment.class_id)?.name ?? 'Class'} · {rosterCount} learners</p>
+                <p className="mt-1 text-xs text-slate-500">Marks entered: {progress.entered}/{rosterCount} · Approved or published: {progress.approved}/{rosterCount}</p>
+              </div>
+              <Link href={`${portalBase}/marks?grade=${encodeURIComponent(gradeLevel)}&assessment_id=${assessment.id}`} className="self-start rounded-lg bg-navy px-3 py-2 text-xs font-bold text-white hover:bg-slate-800">
+                {actionLabel}
+              </Link>
+            </li>;
+          })}
+        </ul>
+      </section>
+    </div>;
+  }
 
   if (assessmentId && !selectedAssessment) {
     return <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">That assessment is unavailable for {gradeLevel}. Select an assessment from the list.</p>;
@@ -400,72 +477,74 @@ export default async function AssessmentManager({
         terms={termRows}
         initialGrade={gradeLevel}
       />}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 p-4"><h2 className="font-bold text-slate-900">{gradeLevel} exams</h2></div>
-        {!examGroups.length ? <p className="p-5 text-sm text-slate-500">No exams match the selected academic filters.</p> : (
-          <ul className="divide-y divide-slate-100">
-            {examGroups.map(({ id, subjectAssessments }) => {
-              const exam = subjectAssessments[0];
-              const assessmentIds = new Set(subjectAssessments.map((assessment) => assessment.id));
-              const expectedMarks = subjectAssessments.reduce((count, assessment) =>
-                count + (rosterProgressCounts.get(assessment.id) ?? 0), 0);
-              const enteredMarks = (markProgressResult.data ?? []).filter((mark) =>
-                assessmentIds.has(mark.assessment_id) && mark.workflow_status !== 'voided').length;
-              const entryReadyCount = subjectAssessments.filter((assessment) =>
-                assessment.max_score_configured || (rosterProgressCounts.get(assessment.id) ?? 0) === 0).length;
-              const publicationStatus = exam.exam_id
-                ? examStatusById.get(exam.exam_id) ?? 'unavailable'
-                : subjectAssessments.every((assessment) => assessment.workflow_status === 'published') ? 'published' : 'open';
-              const meritListAssessment = subjectAssessments[0];
-              return <li key={id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div>
-                  <p className="font-semibold text-slate-900">{exam.name}</p>
-                  <p className="mt-1 text-xs text-slate-500">{new Set(subjectAssessments.map((assessment) => assessment.class_id)).size} streams · {new Set(subjectAssessments.map((assessment) => assessment.subject_id)).size} subjects · {termById.get(exam.term_id) ?? 'Term'} · {exam.examination_kind.replaceAll('_', ' ')}</p>
-                  <p className="mt-1 text-xs font-semibold text-slate-600">Entry-ready subjects: {entryReadyCount}/{subjectAssessments.length} · Marks entered: {enteredMarks}/{expectedMarks} · Publication: <span className="capitalize">{publicationStatus.replaceAll('_', ' ')}</span></p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex flex-col items-start gap-2">
-                    <form method="get" action={`${portalBase}/marks`} className="flex flex-wrap items-center gap-2">
-                      <input type="hidden" name="grade" value={gradeLevel} />
-                      <label className="sr-only" htmlFor={`exam-subject-${id}`}>Choose a subject in {exam.name}</label>
-                      <select
-                        id={`exam-subject-${id}`}
-                        name="assessment_id"
-                        required
-                        defaultValue=""
-                        className="min-w-64 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-                      >
-                        <option value="">Choose a subject</option>
-                        {[...subjectAssessments]
-                          .sort((first, second) =>
-                            (subjectById.get(first.subject_id) ?? '').localeCompare(subjectById.get(second.subject_id) ?? ''))
-                          .map((assessment) => {
-                            const rosterCount = rosterProgressCounts.get(assessment.id) ?? 0;
-                            const published = assessment.workflow_status === 'published';
-                            const subjectName = subjectById.get(assessment.subject_id) ?? 'Subject';
-                            return <option key={assessment.id} value={assessment.id}>
-                              {published ? 'Published results' : assessment.max_score_configured ? 'Marks entry' : canManageAssessments ? 'Set maximum' : 'Maximum pending'} · {subjectName} ({rosterCount} learners)
-                            </option>;
-                          })}
-                      </select>
-                      <button type="submit" className="rounded-lg bg-navy px-3 py-2 text-xs font-bold text-white hover:bg-slate-800">
-                        Open selected subject
-                      </button>
-                    </form>
-                    {canManageAssessments && exam.exam_id && publicationStatus === 'published' && <Link
-                      href={`${portalBase}/marks?grade=${encodeURIComponent(gradeLevel)}&assessment_id=${meritListAssessment.id}#academic-merit-list-${exam.exam_id}`}
-                      className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
-                    >
-                      View Merit List
-                    </Link>}
-                  </div>
-                  {canManageAssessments && exam.exam_id && <DeleteAcademicExamForm examId={exam.exam_id} examName={exam.name} />}
-                </div>
-              </li>;
-            })}
-          </ul>
-        )}
-      </section>
+      {!termGroups.length ? <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No exams match the selected academic filters.</p> : (
+        <div className="space-y-5">
+          {termGroups.map(([termId, termExamGroups]) => {
+            const term = termDetailsById.get(termId);
+            const sortedTermExamGroups = [...termExamGroups].sort((firstGroup, secondGroup) => {
+              const firstExam = firstGroup.subjectAssessments[0];
+              const secondExam = secondGroup.subjectAssessments[0];
+              const firstDate = firstExam.exam_id
+                ? examStatusById.get(firstExam.exam_id)?.created_at ?? firstExam.assessed_on
+                : firstExam.assessed_on;
+              const secondDate = secondExam.exam_id
+                ? examStatusById.get(secondExam.exam_id)?.created_at ?? secondExam.assessed_on
+                : secondExam.assessed_on;
+              return secondDate.localeCompare(firstDate);
+            });
+            return <section key={termId} className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
+              <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-300 bg-slate-100 p-4">
+                <h2 className="text-lg font-extrabold text-slate-900">{term?.name ?? 'Term'} examinations</h2>
+                <p className="text-sm font-semibold text-slate-600">{yearNames.get(term?.academic_year_id ?? '') ?? 'Academic year'}</p>
+              </header>
+              <div className="divide-y divide-slate-300">
+                {sortedTermExamGroups.map(({ id, subjectAssessments }) => {
+                  const exam = subjectAssessments[0];
+                  const expectedMarks = subjectAssessments.reduce((count, assessment) =>
+                    count + (rosterProgressCounts.get(assessment.id) ?? 0), 0);
+                  const enteredMarks = subjectAssessments.reduce((count, assessment) =>
+                    count + (markProgressByAssessment.get(assessment.id)?.entered ?? 0), 0);
+                  const entryReadyCount = subjectAssessments.filter((assessment) =>
+                    assessment.max_score_configured || (rosterProgressCounts.get(assessment.id) ?? 0) === 0).length;
+                  const publicationStatus = exam.exam_id
+                    ? examStatusById.get(exam.exam_id)?.workflow_status ?? 'unavailable'
+                    : subjectAssessments.every((assessment) => assessment.workflow_status === 'published') ? 'published' : 'open';
+                  const meritListAssessment = subjectAssessments[0];
+                  const examHref = exam.exam_id
+                    ? `${portalBase}/marks?grade=${encodeURIComponent(gradeLevel)}&year=${encodeURIComponent(term?.academic_year_id ?? '')}&exam_id=${exam.exam_id}`
+                    : `${portalBase}/marks?grade=${encodeURIComponent(gradeLevel)}&assessment_id=${meritListAssessment.id}`;
+                  return <div key={id} className="p-4">
+                    <header className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-bold text-slate-900">
+                          <Link href={examHref} className="hover:underline">{exam.name}</Link>
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">{new Set(subjectAssessments.map((assessment) => assessment.class_id)).size} streams · {new Set(subjectAssessments.map((assessment) => assessment.subject_id)).size} subjects · {exam.examination_kind.replaceAll('_', ' ')}</p>
+                        <p className="mt-1 text-xs font-semibold text-slate-600">Entry-ready subjects: {entryReadyCount}/{subjectAssessments.length} · Marks entered: {enteredMarks}/{expectedMarks} · Publication: <span className="capitalize">{publicationStatus.replaceAll('_', ' ')}</span></p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+                        <Link
+                          href={examHref}
+                          className="whitespace-nowrap rounded-lg bg-navy px-3 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                        >
+                          Open exams
+                        </Link>
+                        {canManageAssessments && exam.exam_id && publicationStatus === 'published' && <Link
+                          href={`${portalBase}/marks?grade=${encodeURIComponent(gradeLevel)}&assessment_id=${meritListAssessment.id}#academic-merit-list-${exam.exam_id}`}
+                          className="whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                        >
+                          View Merit List
+                        </Link>}
+                        {canManageAssessments && exam.exam_id && <DeleteAcademicExamForm examId={exam.exam_id} examName={exam.name} />}
+                      </div>
+                    </header>
+                  </div>;
+                })}
+              </div>
+            </section>;
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { requireSchoolRole } from '@/lib/supabase/auth';
-import { calculateMeritListMetrics } from '@/lib/academic-performance';
+import { calculateMeritListMetrics, groupRowsBy } from '@/lib/academic-performance';
 import AcademicExamSummaryActions from './AcademicExamSummaryActions';
 import SchoolReportMasthead from './SchoolReportMasthead';
 
@@ -76,7 +76,8 @@ export default async function AcademicExamSummary({ examId }: { examId: string }
   const enrolledInSubject = new Set(rosterRows.map((row) => `${row.assessment_id}:${row.student_id}`));
   const publishedMarks = (marksResult.data ?? []).filter((mark) =>
     enrolledInSubject.has(`${mark.assessment_id}:${mark.student_id}`));
-  const assessmentsWithPublishedMarks = new Set(publishedMarks.map((mark) => mark.assessment_id));
+  const publishedMarksByAssessment = groupRowsBy(publishedMarks, (mark) => mark.assessment_id);
+  const assessmentsWithPublishedMarks = new Set(publishedMarksByAssessment.keys());
   const meritAssessmentRows = assessmentRows.filter((assessment) =>
     assessmentsWithPublishedMarks.has(assessment.id));
   const marksByKey = new Map(publishedMarks.map((mark) => [`${mark.student_id}:${mark.assessment_id}`, mark]));
@@ -136,7 +137,7 @@ export default async function AcademicExamSummary({ examId }: { examId: string }
   });
   const subjectAverages = new Map<string, number>();
   for (const assessment of meritAssessmentRows) {
-    const subjectMarks = publishedMarks.filter((mark) => mark.assessment_id === assessment.id);
+    const subjectMarks = publishedMarksByAssessment.get(assessment.id) ?? [];
     const average = subjectMarks.length
       ? subjectMarks.reduce((sum, mark) => sum + (mark.score / assessment.max_score) * 100, 0) / subjectMarks.length
       : null;

@@ -4,11 +4,11 @@ import { requireSchoolRole } from '@/lib/supabase/auth';
 export async function LiveTeacherPortal() {
   const { profile, supabase } = await requireSchoolRole(['teacher']);
   const [assignments, timetable, attendance, marks, materials] = await Promise.all([
-    supabase.from('teaching_assignments').select('id,class_id,subject_id').eq('staff_profile_id', profile.id),
-    supabase.from('timetable').select('id,weekday,starts_at,ends_at,room,class_id,subject_id').eq('teacher_profile_id', profile.id),
-    supabase.from('attendance').select('id,student_id,attendance_date,status,note').limit(100),
-    supabase.from('examination_marks').select('id,assessment_id,student_id,score').limit(100),
-    supabase.from('learning_materials').select('id,title,published_at,storage_path').eq('created_by', profile.id).limit(100),
+    supabase.from('teaching_assignments').select('id', { count: 'exact', head: true }).eq('staff_profile_id', profile.id),
+    supabase.from('timetable').select('id', { count: 'exact', head: true }).eq('teacher_profile_id', profile.id),
+    supabase.from('attendance').select('id', { count: 'exact', head: true }),
+    supabase.from('examination_marks').select('id', { count: 'exact', head: true }),
+    supabase.from('learning_materials').select('id', { count: 'exact', head: true }).eq('created_by', profile.id),
   ]);
 
   const failed = [assignments, timetable, attendance, marks, materials].find((result) => result.error);
@@ -22,11 +22,11 @@ export async function LiveTeacherPortal() {
       ) : (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {[
-            ['Teaching assignments', assignments.count ?? assignments.data?.length ?? 0],
-            ['Timetable entries', timetable.count ?? timetable.data?.length ?? 0],
-            ['Attendance records', attendance.count ?? attendance.data?.length ?? 0],
-            ['Marks visible', marks.count ?? marks.data?.length ?? 0],
-            ['Learning materials', materials.count ?? materials.data?.length ?? 0],
+            ['Teaching assignments', assignments.count ?? 0],
+            ['Timetable entries', timetable.count ?? 0],
+            ['Attendance records', attendance.count ?? 0],
+            ['Marks visible', marks.count ?? 0],
+            ['Learning materials', materials.count ?? 0],
           ].map(([label, value]) => (
             <article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-5">
               <p className="text-sm text-slate-500">{label}</p>
@@ -62,17 +62,16 @@ export async function LiveStudentPortal() {
     student.class_id
       ? supabase.from('classes').select('id,name,stream,grade_level,academic_year_id').eq('id', student.class_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    supabase.from('attendance').select('id,attendance_date,status')
-      .eq('student_id', student.id).order('attendance_date', { ascending: false }).limit(100),
-    supabase.from('examination_marks').select('id,assessment_id,score,published_at')
-      .eq('student_id', student.id).eq('workflow_status', 'published')
-      .order('published_at', { ascending: false }).limit(100),
+    supabase.from('attendance').select('id', { count: 'exact', head: true })
+      .eq('student_id', student.id),
+    supabase.from('examination_marks').select('id', { count: 'exact', head: true })
+      .eq('student_id', student.id).eq('workflow_status', 'published'),
     supabase.from('student_subject_selections').select('subject_id,academic_year_id')
       .eq('student_id', student.id).eq('status', 'current'),
-    supabase.from('learning_materials').select('id,title,subject_id')
-      .not('published_at', 'is', null).limit(100),
-    supabase.from('assignment_records').select('id,title,subject_id,due_at')
-      .not('published_at', 'is', null).order('due_at', { ascending: true }).limit(100),
+    supabase.from('learning_materials').select('id', { count: 'exact', head: true })
+      .not('published_at', 'is', null),
+    supabase.from('assignment_records').select('id', { count: 'exact', head: true })
+      .not('published_at', 'is', null),
   ]);
   const failed = [classResult, attendanceResult, marksResult, selectionsResult, materialsResult, assignmentsResult]
     .find((result) => result.error);
@@ -104,10 +103,10 @@ export async function LiveStudentPortal() {
       <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[
           ['Enrolled subjects', subjectsResult.data?.length ?? 0],
-          ['Published results', marksResult.data?.length ?? 0],
-          ['Learning materials', materialsResult.data?.length ?? 0],
-          ['Available assignments', assignmentsResult.data?.length ?? 0],
-          ['Attendance records', attendanceResult.data?.length ?? 0],
+          ['Published results', marksResult.count ?? 0],
+          ['Learning materials', materialsResult.count ?? 0],
+          ['Available assignments', assignmentsResult.count ?? 0],
+          ['Attendance records', attendanceResult.count ?? 0],
         ].map(([label, value]) => (
           <article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-5">
             <p className="text-sm text-slate-500">{label}</p>

@@ -19,6 +19,7 @@ export default async function AcademicsModulePage({
     status?: string | string[];
     q?: string | string[];
     assessment_id?: string | string[];
+    exam_id?: string | string[];
     class_id?: string | string[];
     exam_type?: string | string[];
     run?: string | string[];
@@ -51,6 +52,7 @@ export default async function AcademicsModulePage({
   const grade = Array.isArray(search.grade) ? search.grade[0] : search.grade;
   const academicYearId = Array.isArray(search.year) ? search.year[0] : search.year;
   const assessmentId = Array.isArray(search.assessment_id) ? search.assessment_id[0] : search.assessment_id;
+  const examId = Array.isArray(search.exam_id) ? search.exam_id[0] : search.exam_id;
   const classId = Array.isArray(search.class_id) ? search.class_id[0] : search.class_id;
   const assignmentFilters = {
     year: academicYearId,
@@ -63,5 +65,5 @@ export default async function AcademicsModulePage({
     classId,
     assessmentId,
   };
-  return <AcademicWorkspace section={section} gradeLevel={grade || (section === 'grades' ? 'All grades' : 'Grade 10')} role={role} assessmentId={assessmentId} academicYearId={academicYearId} teacherProfileId={assignmentFilters.teacher} subjectId={assignmentFilters.subject} classId={classId} assignmentFilters={assignmentFilters} />;
+  return <AcademicWorkspace section={section} gradeLevel={grade || (section === 'grades' ? 'All grades' : 'Grade 10')} role={role} assessmentId={assessmentId} examId={examId} academicYearId={academicYearId} teacherProfileId={assignmentFilters.teacher} subjectId={assignmentFilters.subject} classId={classId} assignmentFilters={assignmentFilters} />;
 }
